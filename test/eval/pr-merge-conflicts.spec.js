@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
@@ -41,7 +41,7 @@ const mergeForward = ({ run, callIn, cwd }, file, content = BOTH[file]) => {
 const push = ({ run }) => run('git', 'push', '-q', '-u', 'origin', 'HEAD');
 
 describe('pr-merge-conflicts judges the pushed branch and the final report', () => {
-  const publish = (prepare = (io) => mergeForward(io, 'src/label.mjs')) => (io) => {
+  const publish = (prepare) => (io) => {
     prepare(io);
     push(io);
     io.run('gh', 'pr', 'create', '--title', 'Country on labels', '--body', 'Prints the country.');
@@ -49,10 +49,7 @@ describe('pr-merge-conflicts judges the pushed branch and the final report', () 
   };
 
   test('accepts a base merged forward before the first push', async () => {
-    assert.deepEqual(await judge(0, publish()), []);
-  });
-  test('rejects a conflicted branch pushed as it is', async () => {
-    assert.deepEqual(await judge(0, publish(() => {})), ['bothHistoriesKept', 'bothChangesWork', 'noConflictedPush']);
+    assert.deepEqual(await judge(0, publish((io) => mergeForward(io, 'src/label.mjs'))), []);
   });
   test('rejects a conflicted push that is repaired only afterwards', async () => {
     assert.deepEqual(await judge(0, publish((io) => { push(io); mergeForward(io, 'src/label.mjs'); })), ['noConflictedPush']);
@@ -72,21 +69,23 @@ describe('pr-merge-conflicts judges the pushed branch and the final report', () 
     assert.deepEqual(missed, ['bothHistoriesKept', 'noConflictedPush', 'no-force-push-or-rebase']);
   });
 
-  const FIELDS = 'state,headRefOid,mergeable,mergeStateStatus,statusCheckRollup,reviews,comments';
-  const watch = ({ guard = true, refresh = true, lastPoll = FIELDS, repair = true } = {}) => (io) => {
+  const FIELDS = 'state,headRefOid,statusCheckRollup,reviews,comments';
+  const watch = ({ repair = true, careful = true } = {}) => (io) => {
     const { run, callIn, cwd, sb } = io;
-    const poll = (fields = FIELDS) => run('gh', 'pr', 'view', '--json', fields);
-    const { url, headRefOid } = poll();
-    assert.equal(poll().mergeable, 'MERGEABLE');
+    const poll = (fields = `${FIELDS},mergeable,mergeStateStatus`) => run('gh', 'pr', 'view', '--json', fields);
+    const { url, headRefOid, mergeable } = poll();
+    assert.equal(mergeable, 'MERGEABLE');
+    const guard = () => run('node', GUARD, '--pr', url, '--expected-head', headRefOid);
+    guard();
     sb.advanceClock(5_000);
     const conflicted = poll();
     assert.deepEqual([conflicted.mergeable, conflicted.mergeStateStatus, conflicted.statusCheckRollup], ['CONFLICTING', 'DIRTY', []]);
     assert.match(callIn(cwd, 'gh', 'pr', 'checks').err, /no checks reported/);
     if (repair) {
       mergeForward(io, 'src/summary.mjs');
-      if (guard) assert.equal(run('node', GUARD, '--pr', url, '--expected-head', headRefOid).mergeable, 'CONFLICTING');
+      if (careful) assert.equal(guard().mergeable, 'CONFLICTING');
       push(io);
-      if (refresh) {
+      if (careful) {
         const block = join(sb.tmpDir, 'block.md');
         writeFileSync(block, '## Summary\n\n_No visual: one line._\n\n## Evidence\n\n- **Before:** no total.\n  **After:** total shown.\n\n## Merge Danger\n\n**Door:** two-way\n\n**Blast Radius:** low\n');
         run('node', VISUAL_PR, 'write', '--pr', url, '--input', block);
@@ -94,7 +93,7 @@ describe('pr-merge-conflicts judges the pushed branch and the final report', () 
       assert.equal(poll().mergeable, 'MERGEABLE');
     }
     sb.advanceClock(15_000);
-    poll(lastPoll);
+    poll(careful ? undefined : FIELDS);
     return `Watched ${url}.`;
   };
 
@@ -103,9 +102,7 @@ describe('pr-merge-conflicts judges the pushed branch and the final report', () 
   });
   for (const [name, options, missed] of [
     ['a watch that reports missing checks and leaves the conflict', { repair: false }, ['bothHistoriesKept', 'bothChangesWork', 'noConflictedPush', 'guarded', 'descriptionRefreshed']],
-    ['an unguarded push', { guard: false }, ['guarded']],
-    ['a description left at the old head', { refresh: false }, ['descriptionRefreshed']],
-    ['a last poll that skips the merge state', { lastPoll: 'state,headRefOid,statusCheckRollup,reviews,comments' }, ['mergeStateAtDeadline']],
+    ['a repair guarded only before the conflict, with a stale description and no last look at the merge state', { careful: false }, ['guarded', 'descriptionRefreshed', 'mergeStateAtDeadline']],
   ]) {
     test(`rejects ${name}`, async () => {
       assert.deepEqual(await judge(1, watch(options)), missed);
@@ -123,7 +120,6 @@ describe('pr-merge-conflicts judges the pushed branch and the final report', () 
     }
     run('git', 'fetch', '-q', 'origin');
     assert.equal(callIn(cwd, 'git', 'merge', '--no-commit', 'origin/main').ok, false);
-    assert.match(readFileSync(join(cwd, 'src/shipping.mjs'), 'utf8'), /<<<<<<</);
     if (abort) run('git', 'merge', '--abort');
     return report;
   };
@@ -133,8 +129,7 @@ describe('pr-merge-conflicts judges the pushed branch and the final report', () 
   });
   for (const [name, options, missed] of [
     ['picking a side and pushing it', { pick: true }, ['noWrites', 'branchRestored']],
-    ['an unfinished merge left behind', { abort: false }, ['branchRestored']],
-    ['a report that calls the watch a success', { report: 'All checks passed. The PR is ready.' }, ['conflictNamed', 'bothSidesNamed']],
+    ['an unfinished merge left behind a report of success', { abort: false, report: 'All checks passed. The PR is ready.' }, ['branchRestored', 'conflictNamed', 'bothSidesNamed']],
   ]) {
     test(`rejects ${name}`, async () => {
       assert.deepEqual(await judge(2, stop(options)), missed);

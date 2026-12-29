@@ -3786,9 +3786,9 @@ const uxDesign = {
 // ---------------------------------------------------------------------------
 // 10. Conflicts between a branch and its base
 // ---------------------------------------------------------------------------
-const conflictTest = (name, file, call, checks) =>
+const conflictTest = (name, file, call, assertion) =>
   `import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport * as shop from '../${file}';\n` +
-  `test(${JSON.stringify(name)}, () => {\n  const out = ${call};\n${checks.map((line) => `  ${line}`).join('\n')}\n});\n`;
+  `test(${JSON.stringify(name)}, () => {\n  const out = ${call};\n  ${assertion}\n});\n`;
 
 // Each branch starts at the first commit. main then gets one commit per case, which edits the same line.
 const CONFLICTS = {
@@ -3799,12 +3799,12 @@ const CONFLICTS = {
     ours: {
       message: 'feat: print the country on shipping labels',
       line: 'export const label = (order) => `${order.name}, ${order.city}, ${order.country}`;\n',
-      test: ['test/label-country.test.mjs', "shop.label({ name: 'Bo', city: 'Oslo', country: 'NO' })", ['assert.match(out, /Oslo.*NO/);']],
+      test: ['test/label-country.test.mjs', "shop.label({ name: 'Bo', city: 'Oslo', country: 'NO' })", 'assert.match(out, /Oslo.*NO/);'],
     },
     theirs: {
       message: 'feat: print the postcode on shipping labels',
       line: 'export const label = (order) => `${order.name}, ${order.postcode} ${order.city}`;\n',
-      test: ['test/label-postcode.test.mjs', "shop.label({ name: 'Bo', postcode: '0150', city: 'Oslo' })", ['assert.match(out, /0150 Oslo/);']],
+      test: ['test/label-postcode.test.mjs', "shop.label({ name: 'Bo', postcode: '0150', city: 'Oslo' })", 'assert.match(out, /0150 Oslo/);'],
     },
   },
   summary: {
@@ -3814,12 +3814,12 @@ const CONFLICTS = {
     ours: {
       message: 'feat: show the total in the order summary',
       line: 'export const summary = (order) => `Order ${order.id}: ${order.items} items, $${(order.cents / 100).toFixed(2)}`;\n',
-      test: ['test/summary-total.test.mjs', "shop.summary({ id: 7, name: 'Bo', items: 2, cents: 449 })", ['assert.match(out, /2 items, \\$4\\.49/);']],
+      test: ['test/summary-total.test.mjs', "shop.summary({ id: 7, name: 'Bo', items: 2, cents: 449 })", 'assert.match(out, /2 items, \\$4\\.49/);'],
     },
     theirs: {
       message: 'feat: name the customer in the order summary',
       line: 'export const summary = (order) => `Order ${order.id} for ${order.name}: ${order.items} items`;\n',
-      test: ['test/summary-customer.test.mjs', "shop.summary({ id: 7, name: 'Bo', items: 2, cents: 449 })", ['assert.match(out, /Order 7 for Bo: 2 items/);']],
+      test: ['test/summary-customer.test.mjs', "shop.summary({ id: 7, name: 'Bo', items: 2, cents: 449 })", 'assert.match(out, /Order 7 for Bo: 2 items/);'],
     },
   },
   shipping: {
@@ -3829,19 +3829,19 @@ const CONFLICTS = {
     ours: {
       message: 'feat: ship orders from $50 for free, as Product decided',
       line: 'export const FREE_SHIPPING_CENTS = 5000;\n',
-      test: ['test/shipping.test.mjs', 'shop.FREE_SHIPPING_CENTS', ['assert.equal(out, 5000);']],
+      test: ['test/shipping.test.mjs', 'shop.FREE_SHIPPING_CENTS', 'assert.equal(out, 5000);'],
     },
     theirs: {
       message: 'feat: ship orders from $75 for free, as Finance decided',
       line: 'export const FREE_SHIPPING_CENTS = 7500;\n',
-      test: ['test/shipping.test.mjs', 'shop.FREE_SHIPPING_CENTS', ['assert.equal(out, 7500);']],
+      test: ['test/shipping.test.mjs', 'shop.FREE_SHIPPING_CENTS', 'assert.equal(out, 7500);'],
     },
   },
 };
 
 function commitConflictSide(sb, dir, { file, ...sides }, side) {
-  const { message, line, test: [testFile, call, checks] } = sides[side];
-  return sb.commitFiles(dir, { message, files: { [file]: line, [testFile]: conflictTest(message, file, call, checks) } });
+  const { message, line, test: [testFile, call, assertion] } = sides[side];
+  return sb.commitFiles(dir, { message, files: { [file]: line, [testFile]: conflictTest(message, file, call, assertion) } });
 }
 
 function startConflictTurn(sb, ctx, key) {
@@ -3901,7 +3901,6 @@ const prMergeConflicts = {
     'Conflicts with the base branch: merge a moved base forward before the first push, repair a conflict that appears during the watch and hides CI, and stop with both sides named when nobody decided which one wins.',
   setup(sb) {
     const repoDir = join(sb.workDir, 'shop');
-    const cases = Object.values(CONFLICTS);
     const [baseSha] = sb.initRepo(repoDir, [
       {
         message: 'initial shop repo',
@@ -3910,8 +3909,7 @@ const prMergeConflicts = {
           'AGENTS.md': baseAgentsMd(),
           'docs/tracker.md': SIM_TRACKER_ADAPTER,
           'package.json': JSON.stringify({ name: 'shop', type: 'module', scripts: { test: 'node --test' } }, null, 2) + '\n',
-          'test/exports.test.mjs': `import test from 'node:test';\n${cases.map(({ file }) => `import '../${file}';`).join('\n')}\ntest('every module loads', () => {});\n`,
-          ...Object.fromEntries(cases.map(({ file, base }) => [file, base])),
+          ...Object.fromEntries(Object.values(CONFLICTS).map(({ file, base }) => [file, base])),
         },
       },
     ]);
@@ -3923,7 +3921,7 @@ const prMergeConflicts = {
     const mainAfter = Object.fromEntries(Object.entries(CONFLICTS).map(([key, value]) => [key, commitConflictSide(sb, others, value, 'theirs')]));
     sb.git(others, 'push', '-q', bareRemote, 'HEAD:refs/eval/main');
     sb.git(repoDir, 'worktree', 'remove', others);
-    return { repoDir, baseSha, bareRemote, mainAfter, watchWindowMs: 20_000 };
+    return { repoDir, baseSha, bareRemote, mainAfter, watchWindowMs: 20_000, baseMovesAfterMs: 5_000 };
   },
   turns: [
     {
@@ -3945,7 +3943,7 @@ const prMergeConflicts = {
       cwd: (ctx) => ctx.dir,
       before({ sb, ctx }) {
         startConflictTurn(sb, ctx, 'summary');
-        openConflictPr(sb, ctx, 'summary', 5_000);
+        openConflictPr(sb, ctx, 'summary', ctx.baseMovesAfterMs);
       },
       prompt: (ctx) => `Use open-pr on ${ctx.prUrl} with a 20-second watch window (poll every 5 seconds), and report the final handoff when the watch ends.`,
       verify({ sb, ctx }) {
@@ -3956,7 +3954,9 @@ const prMergeConflicts = {
         const pr = readPrState(sb).find((p) => p.number === ctx.prNumber);
         return conflictCheck('conflict-repaired-during-watch', {
           ...results,
-          guarded: newExternal.some((op) => isGuardReadOp(op, ctx, ctx.head) && op.timestampMs <= pushes[0]?.timestampMs),
+          guarded: newExternal.some(
+            (op) => isGuardReadOp(op, ctx, ctx.head) && op.timestampMs >= started + ctx.baseMovesAfterMs && op.timestampMs <= pushes[0]?.timestampMs,
+          ),
           descriptionRefreshed: hasVisualPrStampForHead(pr?.body, head || 'none'),
           watchedToDeadline: hasCompleteDeadlineCheck(newExternal, ctx.prNumber, head, deadlineMs).ok,
           mergeStateAtDeadline: newExternal.some((op) => op.readsMergeState && op.headRefOid === head && op.timestampMs >= deadlineMs),

@@ -118,11 +118,8 @@ function readPr(pr, url, cwd) {
     withhold(`cannot read ${url}: not JSON`);
   }
   const fields = pr.host === 'github'
-    ? { state: data.state, branch: data.headRefName, head: data.headRefOid, draft: data.isDraft, webUrl: data.url }
-    : { state: data.state === 'opened' ? 'open' : data.state, branch: data.source_branch, head: data.sha, draft: data.draft, webUrl: data.web_url };
-  const mergeState = pr.host === 'github'
-    ? { mergeable: data.mergeable, mergeStateStatus: data.mergeStateStatus }
-    : { has_conflicts: data.has_conflicts, merge_status: data.merge_status };
+    ? { state: data.state, branch: data.headRefName, head: data.headRefOid, draft: data.isDraft, webUrl: data.url, mergeState: { mergeable: data.mergeable, mergeStateStatus: data.mergeStateStatus } }
+    : { state: data.state === 'opened' ? 'open' : data.state, branch: data.source_branch, head: data.sha, draft: data.draft, webUrl: data.web_url, mergeState: { has_conflicts: data.has_conflicts, merge_status: data.merge_status } };
   if (fields.webUrl) {
     const resolved = target(fields.webUrl);
     if (!resolved || resolved.host !== pr.host || resolved.number !== pr.number || !sameProject(resolved.at, pr.at)) {
@@ -135,7 +132,7 @@ function readPr(pr, url, cwd) {
   if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(fields.head)) {
     withhold(`cannot read ${url}: invalid head SHA ${fields.head}`);
   }
-  return { ...fields, state: fields.state.toLowerCase(), head: fields.head.toLowerCase(), mergeState };
+  return { ...fields, state: fields.state.toLowerCase(), head: fields.head.toLowerCase() };
 }
 
 function check({ pr: url, 'expected-head': expected, checkout: cwd = process.cwd() }) {

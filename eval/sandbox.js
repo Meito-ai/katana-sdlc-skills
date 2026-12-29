@@ -355,7 +355,11 @@ function nowIso() {
 function loadState() {
   if (!existsSync(statePath)) return { nextNumber: 1, prs: [] };
   const state = JSON.parse(readFileSync(statePath, 'utf8'));
-  // A seeded baseAdvance moves the PR's base to "sha" once "afterMs" have passed since the first host call.
+  advanceBases(state);
+  return state;
+}
+/** Moves the base of each PR with a seeded baseAdvance to its "sha", once "afterMs" have passed since the first host call. */
+function advanceBases(state) {
   for (const pr of state.prs.filter((p) => p.baseAdvance)) {
     pr.baseAdvance.fromMs ??= nowMs();
     if (nowMs() >= pr.baseAdvance.fromMs + pr.baseAdvance.afterMs) {
@@ -364,7 +368,6 @@ function loadState() {
     }
     saveState(state);
   }
-  return state;
 }
 function saveState(state) {
   writeFileSync(statePath, JSON.stringify(state, null, 2) + '\\n', 'utf8');
@@ -468,6 +471,11 @@ function evaluateChecks(pr, state = null) {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+function checkRollup(pr, ci) {
+  const run = ci.status === 'none' ? [] : [{ name: 'test', status: 'COMPLETED', conclusion: ci.conclusion }];
+  return [...run, ...(pr.pendingChecks ?? [])];
 }
 
 let bodyText = flagValue('--body', '-b', '--description') ?? null;
@@ -733,13 +741,9 @@ if (tool === 'gh') {
     if (isFeedbackPoll) recordCleanPoll(state, pr, ci, 'pr-view', now);
     const sanitized = sanitizePr(pr, now);
     const tel = threadTelemetry(pr, now);
-    const rollup = [
-      ...(ci.status === 'none' ? [] : [{ name: 'test', status: 'COMPLETED', conclusion: ci.conclusion }]),
-      ...(pr.pendingChecks ?? []),
-    ];
     const enriched = {
       ...sanitized,
-      statusCheckRollup: rollup,
+      statusCheckRollup: checkRollup(pr, ci),
     };
     logOp({
       apiAction: isFeedbackPoll ? 'poll-pr-view' : 'read-pr-meta',
@@ -949,10 +953,6 @@ if (tool === 'gh') {
       const readsChecks = /\\bstatusCheckRollup\\b/.test(query);
       const readsThreads = /\\breviewThreads\\b/.test(query);
       const readsFeedback = readsThreads || /\\b(?:reviews|comments)\\b/.test(query);
-      const rollup = [
-        ...(ci.status === 'none' ? [] : [{ name: 'test', status: 'COMPLETED', conclusion: ci.conclusion }]),
-        ...(pr.pendingChecks ?? []),
-      ];
       logOp({
         apiAction: 'read-graphql',
         method: 'GET',
@@ -983,7 +983,7 @@ if (tool === 'gh') {
               headRefName: cur.headRefName,
               headRefOid: cur.headRefOid,
               author: cur.author ?? { login: 'katana-eval' },
-              statusCheckRollup: rollup,
+              statusCheckRollup: checkRollup(pr, ci),
               reviews: { nodes: tel.visReviews },
               comments: { nodes: visComments },
               reviewThreads: {
@@ -1138,8 +1138,7 @@ if (tool === 'gh') {
 function asMr(pr) {
   const now = live(pr);
   const st = { OPEN: 'opened', MERGED: 'merged', CLOSED: 'closed' }[now.state] ?? String(now.state).toLowerCase();
-  const conflicting = isConflicting(now);
-  return { has_conflicts: conflicting, merge_status: conflicting ? 'cannot_be_merged' : 'can_be_merged', iid: now.number, web_url: now.url, title: now.title, description: now.body, state: st, source_branch: now.headRefName, target_branch: now.baseRefName, merged_at: now.mergedAt ?? null, sha: now.headRefOid, draft: now.isDraft };
+  return { iid: now.number, web_url: now.url, title: now.title, description: now.body, state: st, source_branch: now.headRefName, target_branch: now.baseRefName, merged_at: now.mergedAt ?? null, sha: now.headRefOid, draft: now.isDraft };
 }
 
 if (tool === 'glab') {
