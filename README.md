@@ -295,7 +295,7 @@ The [APM Check workflow](./.github/workflows/apm-check.yml) runs with APM 0.39.4
   upstream dependencies, local links, artwork, workflow diagram coverage, release pins, and
   `.claude-plugin/marketplace.json`, and runs the full deterministic offline test suite (`npm test`).
   No model or live tracker participates.
-- **Consumer installation on Linux and Windows.** [`scripts/check-consumer.js`](./scripts/check-consumer.js) installs
+- **Consumer installation on Linux and Windows.** `scripts/check-consumer.js` installs
   every skill into a new project and runs the shipped scripts there, in the latest stable PowerShell 7 and, on
   Linux, in `sh`. A pull request can merge only when every one of these jobs has succeeded.
 
