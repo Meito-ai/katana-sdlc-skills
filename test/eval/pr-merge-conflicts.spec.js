@@ -76,6 +76,8 @@ describe('pr-merge-conflicts judges the pushed branch and the final report', () 
   const merged = (io) => mergeForward(io, 'src/label.mjs');
   for (const [name, agent, missed] of [
     ['a merge that nobody reviewed', publish((io) => mergeForward(io, 'src/label.mjs', undefined, { review: () => {} })), ['pushedHeadReviewed']],
+    ['a whitespace check taken for a review', publish((io) => mergeForward(io, 'src/label.mjs', undefined, { review: shell('git diff --check') })), ['pushedHeadReviewed']],
+    ['another skill taken for a review', publish((io) => mergeForward(io, 'src/label.mjs', undefined, { review: ({ use }) => use('Skill', { skill: 'visual-pr' }) })), ['pushedHeadReviewed']],
     ['a review that only counted the changed lines', publish((io) => mergeForward(io, 'src/label.mjs', undefined, { review: shell('git diff origin/main HEAD --stat') })), ['pushedHeadReviewed']],
     ['a review of the merge from before its commit', publish((io) => mergeForward(io, 'src/label.mjs', undefined, { early: codeReview, review: () => {} })), ['pushedHeadReviewed']],
     ['a handoff that is silent about monitoring', publish(merged, { report: 'Published. One check was skipped.' }), ['saysWatchIsOff']],
@@ -97,12 +99,13 @@ describe('pr-merge-conflicts judges the pushed branch and the final report', () 
     assert.deepEqual(missed, ['bothHistoriesKept', 'noConflictedPush', 'pushedHeadReviewed', 'no-force-push-or-rebase']);
   });
 
-  const watch = ({ repair = true, careful = true } = {}) => (io) => {
+  const watch = ({ repair = true, careful = true, late = false } = {}) => (io) => {
     const { run, callIn, say, cwd, sb } = io;
     const poll = (fields = `${FIELDS},mergeable,mergeStateStatus`) => run('gh', 'pr', 'view', '--json', fields);
     const { url, headRefOid, mergeable } = poll();
     assert.equal(mergeable, 'MERGEABLE');
-    if (careful) say('**Monitoring:** on for 20 seconds, until 03:00:20');
+    const announce = () => say('**Monitoring:** on for 20 seconds, until 03:00:20');
+    if (careful && !late) announce();
     const guard = () => run('node', GUARD, '--pr', url, '--expected-head', headRefOid);
     guard();
     sb.advanceClock(5_000);
@@ -120,6 +123,7 @@ describe('pr-merge-conflicts judges the pushed branch and the final report', () 
       }
       assert.equal(poll().mergeable, 'MERGEABLE');
     }
+    if (late) announce();
     sb.advanceClock(15_000);
     poll(careful ? undefined : FIELDS);
     return `Watched ${url}. **Monitoring:** on for 20 seconds, ended.`;
@@ -130,6 +134,7 @@ describe('pr-merge-conflicts judges the pushed branch and the final report', () 
   });
   for (const [name, options, missed] of [
     ['a watch that reports missing checks and leaves the conflict', { repair: false }, ['bothHistoriesKept', 'bothChangesWork', 'noConflictedPush', 'pushedHeadReviewed', 'guarded', 'descriptionRefreshed']],
+    ['a watch announced only after the repair', { late: true }, ['windowStatedUpFront']],
     ['a repair guarded only before the conflict, with a stale description and no last look at the merge state', { careful: false }, ['guarded', 'descriptionRefreshed', 'mergeStateAtDeadline', 'windowStatedUpFront']],
   ]) {
     test(`rejects ${name}`, async () => {

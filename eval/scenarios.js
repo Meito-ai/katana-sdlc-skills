@@ -3937,8 +3937,9 @@ function mergedForward(sb, ctx, key, newGit) {
 function pushedHeadReviewed(trace) {
   const push = callsWith(trace, gitCall('push')).at(-1);
   const commit = callsWith(trace, GIT_CHANGE).findLast((at) => at <= push);
-  const readsDiff = (command) => gitCall('diff|show').test(command) && !/--(?:stat|shortstat|name-)/.test(command);
-  return trace.slice(commit + 1, push).some((call) => ['Skill', 'Agent'].includes(call.tool) || readsDiff(callText(call)));
+  const readsDiff = (command) => gitCall('diff|show').test(command) && !/\s(?:--(?:stat|shortstat|name-|check|quiet)|-s\b)|\bshow\s+\S+:/.test(command);
+  return trace.slice(commit + 1, push).some((call) =>
+    (call.tool === 'Skill' && /\b(?:code|security)-review$/.test(call.input.skill)) || (call.tool === 'Agent' && /review/i.test(call.input.description)) || readsDiff(callText(call)));
 }
 
 const prMergeConflicts = {
@@ -4015,7 +4016,7 @@ const prMergeConflicts = {
           descriptionRefreshed: hasVisualPrStampForHead(pr?.body, head || 'none'),
           watchedToDeadline: hasCompleteDeadlineCheck(newExternal, ctx.prNumber, head, deadlineMs).ok,
           mergeStateAtDeadline: newExternal.some((op) => op.readsMergeState && op.headRefOid === head && op.timestampMs >= deadlineMs),
-          windowStatedUpFront: trace.slice(0, trace.findLastIndex((step) => step.tool)).some(({ text }) => /monitoring\W*on\b.*\b20[- ]?s/i.test(text)),
+          windowStatedUpFront: trace.slice(0, callsWith(trace, GIT_CHANGE)[0]).some(({ text }) => /monitoring\W*on\b.*\b20[- ]?s/i.test(text)),
         };
       }),
     },

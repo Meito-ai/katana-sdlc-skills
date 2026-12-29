@@ -4,7 +4,11 @@ Watch live host data in the active session (no background process, monitoring sc
 
 ## Poll until the deadline
 
-- **Window.** Record the watch start and deadline. If the user changes the duration, count it from the same start. **Green or absent CI alone never ends the watch early**: stay active until the deadline so late human and bot reviews are handled without another prompt.
+- **Announce the watch, then poll.** Get the current time. Then write the user this message, and only after it run the first poll. Write it even when the user chose the duration: it tells them that you are watching and when you stop.
+
+  > <PR links>
+  > **Monitoring:** on for <duration>, until <time>. You can change this or stop it at any time.
+- **Window.** The deadline counts from that message, also when the user changes the duration later. **Green or absent CI alone never ends the watch early**: stay active until the deadline so late human and bot reviews are handled without another prompt.
 - **Poll checklist.** Poll active PRs/MRs every **60–120 seconds** (shorter for a shorter window) until the deadline. Each poll checks:
   - current state, head SHA, and draft/ready status;
   - conflicts with the base: `mergeable` and `mergeStateStatus` on GitHub, `has_conflicts` and `merge_status` on GitLab;

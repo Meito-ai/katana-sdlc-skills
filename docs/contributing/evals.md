@@ -50,7 +50,8 @@ Every scenario runs inside a fresh temporary directory (`eval/sandbox.js`) with:
 
 - **Tool trace:** the `claude` and `codex` runners pass each turn's messages, skill, file and command calls to its
   checks. The `command` runner reports none, so checks that need the trace fail there. Codex has no
-  Skill tool: a skill counts as started when its `SKILL.md` is read.
+  Skill tool: a skill counts as started when its `SKILL.md` is read, so a review repeated without
+  reading it again goes unseen. Judge review reuse with Claude.
 
 ## Common commands
 

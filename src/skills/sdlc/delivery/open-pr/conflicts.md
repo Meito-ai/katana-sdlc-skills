@@ -19,7 +19,9 @@ First rule out two cases that are not a conflict to resolve:
    project's own command instead of editing them. Fix code that merged cleanly but no longer works with the
    other side.
 3. **Check, commit, review.** Run the project's required checks on the merged tree. When they pass, stage the
-   resolution and run `git commit --no-edit`. Then repeat the reviews §1 names on the new `HEAD`.
+   resolution and run `git commit --no-edit`. Then review the new `HEAD` before
+   any push: read `git diff 'origin/<base>' HEAD` in full, and repeat the reviews §1 names. What you read before the
+   commit doesn't count.
 4. **Stop when it is not safe.** This is so when both sides changed the same behaviour and the approved scope does
    not say which wins, when the resolution needs work outside that scope, or when a check or review still fails.
    Before the commit, run `git add -u`, since unstaged edits block the abort, then `git merge --abort`. After it,

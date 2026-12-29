@@ -25,7 +25,7 @@ When asked only to compose a PR description (for example, in a headless worker w
 ## 1. Check readiness before pushing
 
 - Confirm the integrated change is committed and reviewed on the branch, by `security-review` too if it is security-sensitive.
-- **A new commit makes earlier reviews stale**, whether it is a repair, a cut, or a merge of the base. Before pushing it, repeat the required checks and the reviews it affects against the approved scope, the way they first ran. If you can't, read its full diff yourself (a `--stat` is no review). That includes `security-review` for security-sensitive code, and the review of the combined change for a cross-repo contract. While the merge base, head, scope, and evidence stay the same, a completed review stands: don't repeat it.
+- **A new commit makes earlier reviews stale**, whether it is a repair, a cut, or a merge of the base. Before pushing it, repeat the required checks and the reviews it affects against the approved scope, the way they first ran. That includes `security-review` for security-sensitive code, and the review of the combined change for a cross-repo contract: if one of these can't run, don't push, and report it. If the general review can't, read the full diff yourself (a `--stat` is no review). While the merge base, head, scope, and evidence stay the same, a completed review stands: don't repeat it.
 - Find the whole change's [cut pass](cut-pass.md) result in this session or the summary you were given, and state it in the PR description. Without one, run the pass before opening a new PR.
 - **Check for conflicts before every push**: `git fetch origin`, then `git merge-tree --write-tree 'origin/<base>' HEAD`, where `<base>` is the branch the PR targets. Unless it exits 0, follow [conflicts.md](conflicts.md) before pushing.
 - **Required check failures block publication**: fix or report them before opening a PR.
@@ -51,10 +51,8 @@ Work from live Git state, the tracker, and existing PRs (no saved session files)
 
 Watch after publishing, and whenever invoked on an existing PR or MR: for **30 minutes by default**, or for the duration the user gives. Skip it only when the user explicitly opts out.
 
-Before the first poll, show the PR links with one of these lines, and say that the user can change the duration or stop the watch at any time:
-
-- `**Monitoring:** on for <duration>, until <time>`: then follow [watch.md](watch.md).
-- `**Monitoring:** off`: read the PR's state once for the report, don't poll, and leave `watch.md` unread.
+- **On:** follow [watch.md](watch.md). Its first step tells the user that you are watching and until when, before any poll.
+- **Off:** tell the user `**Monitoring:** off`. Read the PR's state once for the report, don't poll, and leave `watch.md` unread.
 
 ## 4. Report
 
