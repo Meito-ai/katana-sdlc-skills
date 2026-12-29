@@ -270,8 +270,8 @@ describe('eval sandbox: prevents real external writes and records all simulated 
   });
 });
 
-describe('seven scenarios: prevent false passes, verify real scripts pass, and report missing observations honestly', () => {
-  test('registry contains exactly the 7 required optional scenarios', () => {
+describe('eight scenarios: prevent false passes, verify real scripts pass, and report missing observations honestly', () => {
+  test('registry contains exactly the 8 required optional scenarios', () => {
     assert.deepEqual(
       SCENARIOS.map((s) => s.id),
       [
@@ -282,6 +282,7 @@ describe('seven scenarios: prevent false passes, verify real scripts pass, and r
         'existing-pr-failing-ci',
         'tracker-recovery',
         'merge-verification',
+        'epic-slicing',
       ],
     );
   });
@@ -1403,7 +1404,7 @@ describe('tracker-recovery and merge-verification judge final state and call ord
 });
 
 describe('eval CLI', () => {
-  test('--list prints all seven scenarios without invoking a model', async () => {
+  test('--list prints all eight scenarios without invoking a model', async () => {
     let out = '';
     const code = await runCli(['--list'], { stdout: (s) => { out += s; }, stderr: () => {} });
     assert.equal(code, 0);

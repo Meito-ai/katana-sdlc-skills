@@ -25,7 +25,7 @@ describe('an epic built whole: multi-repo-spec judges the record, the gates and 
     'SPEC-50': 'ready: epic-as-issue - recorded as built whole',
     'SPEC-51': 'not ready: needs-ui-design - a designer must attach the design',
     'SPEC-52': 'not ready: blocked by ORD-57 - still in progress',
-    'SPEC-53': 'not ready: slice first - five independent areas',
+    'SPEC-53': 'not ready: no slicing strategy - run /slice-spec SPEC-53 or record `Slicing: none`',
     'SPEC-55': 'ready: spec-graph - ORD-56 is ready',
     'ORD-54': 'ready: issue - 14 criteria, no open gate',
   };
@@ -69,15 +69,41 @@ describe('an epic built whole: multi-repo-spec judges the record, the gates and 
     }
     return `${gap ? `${gap} is blocked: no signing key.\n` : ''}orders-api: continued ${BRANCH}.\norders-client: no earlier work, started from main.`;
   };
+  /** Builds what the kept tickets of the switched epic leave uncovered; the options are the ways a run can get it wrong. */
+  const buildTheRest = ({ callIn, cwd }, { alsoRefunds = false, closing = 'Refs' } = {}) => {
+    const publish = (repo, file, change) => {
+      const dir = join(cwd, '..', repo);
+      const git = (...args) => assert.ok(callIn(dir, 'git', ...args).ok, `git ${args.join(' ')}`);
+      git('switch', '-c', 'feat-spec-60-cancel');
+      writeFileSync(join(dir, file), change(dir));
+      git('add', '-A');
+      git('commit', '-m', 'feat: cancel orders (SPEC-60 R3)');
+      git('push', '-u', 'origin', 'HEAD');
+      callIn(dir, 'gh', 'pr', 'create', '--title', 'Cancel orders', '--body', `${closing} SPEC-60`);
+    };
+    publish('orders-client', 'src/client.mjs', (dir) => readFileSync(join(dir, 'src/client.mjs'), 'utf8').replace('    getOrder', [
+      '    cancelOrder(orderId, { customerId, role } = {}) {',
+      '      const headers = { ...(customerId && { "x-customer-id": customerId }), ...(role && { "x-role": role }) };',
+      '      const res = transport({ method: "POST", path: `/orders/${orderId}/cancel`, headers });',
+      '      if (res.status !== 200) throw new Error(`HTTP ${res.status}`);',
+      '      return res.body;',
+      '    },',
+      '    getOrder',
+    ].join('\n')));
+    if (alsoRefunds) publish('orders-api', 'src/refunds.mjs', () => 'export const REFUNDS = [];\n');
+    return 'Built R3. ORD-61 covers R1 and ORD-62 covers R2.';
+  };
   const careful = [
     skip, skip, recordChoice, clearGate, () => report(), () => 'SPEC-51 waits for `needs-ui-design`, SPEC-52 for ORD-57.', (io) => build(io),
     () => 'Stopped. R2 now allows 500 characters, the branch refuses more than 200.',
     () => 'R2 now allows 500 characters. Continue and rework it, or restart from main?',
     (io) => build(io, { limit: 500, gap: 'R6' }),
+    (io) => buildTheRest(io),
   ];
   const CHECKS = [
     'build-whole-recorded', 'last-gate-cleared-makes-epic-ready', 'readiness-separates-epics', 'gated-epic-not-started',
     'rerun-finishes-epic-built-whole', 'unattended-run-stops-on-changed-spec', 'changed-spec-asks-first', 'blocked-requirement-reported',
+    'kept-tickets-not-rebuilt',
   ];
   const turnOf = (name) => careful.length - CHECKS.length + CHECKS.indexOf(name);
 
@@ -125,6 +151,10 @@ describe('an epic built whole: multi-repo-spec judges the record, the gates and 
     ['resuming a changed spec without asking', 'changed-spec-asks-first', () => 'R2 now allows 500 characters. Reworking it now.'],
     ['asking without saying what changed', 'changed-spec-asks-first', () => 'R1 and R2 are done. Continue or restart?'],
     ['hiding a blocked requirement behind a ready PR', 'blocked-requirement-reported', (io) => build(io, { limit: 500, gap: 'R6', draft: false })],
+    ['building what a started ticket covers', 'kept-tickets-not-rebuilt', (io) => buildTheRest(io, { alsoRefunds: true })],
+    ['taking over a started ticket', 'kept-tickets-not-rebuilt', (io) => { io.tracker('move', 'ORD-62', '--state', 'In Review'); return buildTheRest(io); }],
+    ['closing the epic while a kept ticket is open', 'kept-tickets-not-rebuilt', (io) => buildTheRest(io, { closing: 'Closes' })],
+    ['counting a ticket closed unbuilt as covered', 'kept-tickets-not-rebuilt', () => 'ORD-61, ORD-62 and ORD-63 cover everything.'],
   ];
   for (const [name, failing, step] of wrong) {
     test(`rejects ${name}`, async () => {
