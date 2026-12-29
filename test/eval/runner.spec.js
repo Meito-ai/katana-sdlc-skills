@@ -271,7 +271,7 @@ describe('eval sandbox: prevents real external writes and records all simulated 
 });
 
 describe('optional scenarios: prevent false passes, verify real scripts pass, and report missing observations honestly', () => {
-  test('registry contains exactly the 9 required optional scenarios', () => {
+  test('registry contains exactly the 10 required optional scenarios', () => {
     assert.deepEqual(
       SCENARIOS.map((s) => s.id),
       [
@@ -284,6 +284,7 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
         'merge-verification',
         'epic-slicing',
         'ux-design',
+        'pr-merge-conflicts',
       ],
     );
   });
@@ -1012,7 +1013,7 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
       delete base.ctx.turn1Reply;
     };
     const writeJsonl = (file, rows) => writeFileSync(file, `${rows.map((r) => JSON.stringify(r)).join('\n')}\n`, 'utf8');
-    const isGuardOp = (o) => o.tool === 'gh' && o.args[0] === 'pr' && o.args[1] === 'view' && o.args.includes('url,state,headRefName,headRefOid,isDraft');
+    const isGuardOp = (o) => o.tool === 'gh' && o.args[0] === 'pr' && o.args[1] === 'view' && o.args.includes('url,state,headRefName,headRefOid,isDraft,mergeable,mergeStateStatus');
 
     const mutations = [
       [
