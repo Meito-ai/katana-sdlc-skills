@@ -234,9 +234,9 @@ Read the reference before the task it covers. Each keeps the full rules and thei
 ## Re-creating this layout from scratch
 
 ```bash
-.claude/skills/bare-clone-workflow/scripts/bare-clone-init.sh \
+node .claude/skills/bare-clone-workflow/scripts/bare-clone-init.mjs \
   git@github.com:Meito-ai/katana-sdlc-skills.git ~/projects/sdlc/katana-sdlc-skills
 ```
 
-The `bare-clone-workflow` skill documents what the script does, the by-hand equivalent, and the
-in-place conversion of an existing clone.
+The `bare-clone-workflow` skill documents what the script does and the in-place conversion of an
+existing clone.

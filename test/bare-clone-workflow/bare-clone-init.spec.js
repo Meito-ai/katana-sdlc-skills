@@ -7,7 +7,7 @@ import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const SCRIPT_PATH = fileURLToPath(
-  new URL('../../src/skills/sdlc/workspace/bare-clone-workflow/scripts/bare-clone-init.sh', import.meta.url),
+  new URL('../../src/skills/sdlc/workspace/bare-clone-workflow/scripts/bare-clone-init.mjs', import.meta.url),
 );
 
 function git(cwd, env, ...args) {
@@ -61,14 +61,15 @@ function setupFixture(t, { defaultBranch = 'main', branches = [], headMode = 'de
     writeFileSync(join(remote, 'HEAD'), `${sha}\n`);
   }
 
-  return { container: join(root, 'widget'), env, remote };
+  // The container sits below a folder with a space and a non-ASCII letter, as a user directory may.
+  return { container: join(root, 'Sam Lée', 'widget'), env, remote };
 }
 
 function runInit(args, env) {
-  return spawnSync(SCRIPT_PATH, args, { encoding: 'utf8', env });
+  return spawnSync(process.execPath, [SCRIPT_PATH, ...args], { encoding: 'utf8', env });
 }
 
-describe('bare-clone-init.sh', () => {
+describe('bare-clone-init.mjs', () => {
   test('initializes a bare-clone container, default-branch worktree, and VS Code workspace file', (t) => {
     const { container, env, remote } = setupFixture(t);
 
@@ -82,6 +83,7 @@ describe('bare-clone-init.sh', () => {
 
     const worktree = join(container, 'main');
     assert.equal(git(worktree, env, 'branch', '--show-current'), 'main');
+    assert.equal(git(worktree, env, 'rev-parse', '--abbrev-ref', '@{upstream}'), 'origin/main');
     assert.equal(readFileSync(join(worktree, 'README.md'), 'utf8'), '# main\n');
 
     const workspacePath = join(container, 'widget.code-workspace');
@@ -144,6 +146,40 @@ describe('bare-clone-init.sh', () => {
     assert.match(result.stderr, /\.bare already exists\. Aborting\./);
     assert.equal(readFileSync(sentinel, 'utf8'), 'do-not-touch\n');
     assert.equal(existsSync(join(container, '.git')), false);
+  });
+
+  test('run again, it finishes an interrupted setup and then changes nothing', (t) => {
+    const { container, env, remote } = setupFixture(t);
+    // A folder in the worktree's place stops the run after the clone, as an interruption there does.
+    mkdirSync(join(container, 'main'), { recursive: true });
+    writeFileSync(join(container, 'main', 'notes.txt'), 'mine\n');
+    assert.notEqual(runInit([remote, container], env).status, 0);
+    assert.ok(existsSync(join(container, '.bare', 'HEAD')));
+    assert.equal(readFileSync(join(container, 'main', 'notes.txt'), 'utf8'), 'mine\n');
+    rmSync(join(container, 'main'), { recursive: true });
+
+    const resumed = runInit([remote, container], env);
+    assert.equal(resumed.status, 0, resumed.stderr);
+    assert.equal(git(join(container, 'main'), env, 'branch', '--show-current'), 'main');
+
+    writeFileSync(join(container, 'main', 'README.md'), 'edited\n');
+    const config = readFileSync(join(container, '.bare', 'config'), 'utf8');
+    const repeated = runInit([remote, container], env);
+    assert.equal(repeated.status, 0, repeated.stderr);
+    assert.equal(readFileSync(join(container, 'main', 'README.md'), 'utf8'), 'edited\n');
+    assert.equal(readFileSync(join(container, '.bare', 'config'), 'utf8'), config);
+    assert.deepEqual(readdirSync(container).sort(), ['.bare', '.git', 'main', 'widget.code-workspace']);
+  });
+
+  test('refuses a folder that already holds a plain clone or a clone of something else', (t) => {
+    const { container, env, remote } = setupFixture(t);
+    git(join(remote, '..'), env, 'clone', '-q', remote, container);
+    assert.match(runInit([remote, container], env).stderr, /already holds another git repository/);
+
+    const other = `${container}-2`;
+    assert.equal(runInit([remote, other], env).status, 0);
+    assert.match(runInit(['git@example.com:acme/widget.git', other], env).stderr, /\.bare already exists\. Aborting\./);
+    assert.equal(git(other, env, 'config', 'remote.origin.url'), remote);
   });
 
   for (const [label, headMode] of [
