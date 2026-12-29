@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// Claude Code PostToolUse hook for Bash. After a `gh pr create` or `git push`,
+// Claude Code PostToolUse hook for Bash and PowerShell. After a `gh pr create` or `git push`,
 // it compares the visual-pr stamp in the branch's open PR with local HEAD and,
 // when they differ, reminds the agent to refresh the description. Every other
 // command, and every failure (no PR, no gh, no network), stays silent: a
@@ -9,12 +9,15 @@
 import { spawn } from 'node:child_process';
 import process from 'node:process';
 import { readStamp, toShortSha } from './contract.mjs';
+import { program } from './program.mjs';
 
-const TRIGGER_PATTERN = /\bgh\s+pr\s+create\b|\bgit\s+push\b/;
+const SHELL_TOOLS = ['Bash', 'PowerShell'];
+// Windows runs `Git.exe push` as readily as `git push`.
+const TRIGGER_PATTERN = /\bgh(?:\.exe)?\s+pr\s+create\b|\bgit(?:\.exe)?\s+push\b/i;
 
 function run(command, args, cwd) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { cwd, stdio: ['ignore', 'pipe', 'ignore'] });
+    const child = spawn(program(command), args, { cwd, stdio: ['ignore', 'pipe', 'ignore'] });
     let stdout = '';
 
     child.stdout.setEncoding('utf8');
@@ -60,7 +63,7 @@ async function reminderFor(cwd) {
 async function main() {
   const payload = JSON.parse(await readStdin());
   const command = payload.tool_input?.command ?? '';
-  if (payload.tool_name !== 'Bash' || !TRIGGER_PATTERN.test(command)) {
+  if (!SHELL_TOOLS.includes(payload.tool_name) || !TRIGGER_PATTERN.test(command)) {
     return;
   }
 

@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmod, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { realpathSync } from 'node:fs';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
+import { fakeClis, withPath } from '../helpers/fake-cli.js';
+import { tempRoot } from '../helpers/git-fixture.js';
 import { BLOCK_END, BLOCK_START } from '../../src/skills/sdlc/delivery/visual-pr/scripts/contract.mjs';
 
-const CLI_PATH = new URL('../../src/skills/sdlc/delivery/visual-pr/scripts/cli.mjs', import.meta.url).pathname;
+const CLI_PATH = fileURLToPath(new URL('../../src/skills/sdlc/delivery/visual-pr/scripts/cli.mjs', import.meta.url));
 const HEAD_SHA = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
 
 const CONTENT = [
@@ -32,54 +35,31 @@ const CONTENT = [
 
 // A fake `gh` and `git` on PATH keep the CLI's own wiring under test — argument
 // shapes, the sha guard, the block upsert — without touching the network.
-const FAKE_GH = `#!/bin/sh
-printf '%s\\n' "$*" >> "$FAKE_IO/gh-calls.txt"
-if [ "$1" = "pr" ] && [ "$2" = "view" ] && [ -f "$FAKE_IO/no-pr" ]; then
-  echo 'no pull requests found for branch "feat"' >&2
-  exit 1
-fi
-if [ "$1" = "pr" ] && [ "$2" = "view" ]; then
-  cat "$FAKE_IO/pr.json"
-  exit 0
-fi
-if [ "$1" = "pr" ] && [ "$2" = "edit" ]; then
-  printf '%s\\n' "$*" > "$FAKE_IO/edit-args.txt"
-  cat > "$FAKE_IO/edited.md"
-  exit 0
-fi
-echo "unexpected gh invocation: $*" >&2
-exit 1
-`;
-
-const FAKE_GIT = `#!/bin/sh
-if [ "$1" = "rev-parse" ]; then
-  printf '%s\\n' "$FAKE_LOCAL_HEAD"
-  exit 0
-fi
-echo "unexpected git invocation: $*" >&2
-exit 1
-`;
+const log = (file, value) => `fs.appendFileSync(process.env.FAKE_IO + '/${file}', ${value} + '\\n');`;
+const FAKE_GIT = `
+  ${log('cwd.txt', 'process.cwd()')}
+  if (args[0] === 'rev-parse') return console.log(process.env.FAKE_LOCAL_HEAD);
+  process.exitCode = 1;`;
+const FAKE_GH = `
+  const io = process.env.FAKE_IO;
+  ${log('cwd.txt', 'process.cwd()')}
+  ${log('gh-calls.txt', "args.join(' ')")}
+  if (args[1] === 'edit') return fs.writeFileSync(io + '/edited.md', fs.readFileSync(0));
+  if (!fs.existsSync(io + '/no-pr')) return process.stdout.write(fs.readFileSync(io + '/pr.json'));
+  console.error('no pull requests found for branch "feat"');
+  process.exitCode = 1;`;
+const BIN = join(tempRoot(), 'bin');
+const FAKES = fakeClis(BIN, { gh: FAKE_GH, git: FAKE_GIT });
+const GIT_ONLY = join(tempRoot(), 'bin');
+const GIT_ONLY_FAKES = fakeClis(GIT_ONLY, { git: FAKE_GIT });
 
 async function createFixture({ body = '', localHead = HEAD_SHA, prHead = HEAD_SHA } = {}) {
-  const directory = await mkdtemp(join(tmpdir(), 'visual-pr-'));
-  await writeFile(join(directory, 'gh'), FAKE_GH);
-  await writeFile(join(directory, 'git'), FAKE_GIT);
-  await chmod(join(directory, 'gh'), 0o755);
-  await chmod(join(directory, 'git'), 0o755);
+  const directory = tempRoot();
   await writeFile(
     join(directory, 'pr.json'),
     JSON.stringify({ body, headRefOid: prHead, number: 42, url: 'https://github.com/example/repo/pull/42' }),
   );
-
-  return {
-    directory,
-    env: {
-      ...process.env,
-      FAKE_IO: directory,
-      FAKE_LOCAL_HEAD: localHead,
-      PATH: `${directory}:${process.env.PATH}`,
-    },
-  };
+  return { directory, env: { ...withPath([BIN]), ...FAKES, FAKE_IO: directory, FAKE_LOCAL_HEAD: localHead } };
 }
 
 function runCli(args, env, input = CONTENT) {
@@ -97,7 +77,6 @@ describe('write', () => {
     assert.ok(edited.startsWith(`${BLOCK_START}\n## Summary`));
     assert.match(edited, /visual-pr for `a1b2c3d`/);
     assert.ok(edited.endsWith(`${BLOCK_END}\n\nCloses #12.`));
-    assert.equal(await readFile(join(fixture.directory, 'edit-args.txt'), 'utf8'), 'pr edit 42 --body-file -\n');
     assert.match(result.stdout, /^done: https:\/\/github\.com\/example\/repo\/pull\/42 \(created the visual-pr block\)\n$/);
   });
 
@@ -140,8 +119,25 @@ describe('write', () => {
     const result = runCli(['write'], fixture.env, '');
 
     assert.equal(result.status, 1);
-    assert.equal(result.stderr, 'visual-pr: blocked: missing content (pipe it on stdin)\n');
+    assert.equal(result.stderr, 'visual-pr: blocked: missing content (pass --input <file> or pipe it on stdin)\n');
     await assert.rejects(readFile(join(fixture.directory, 'edited.md'), 'utf8'), { code: 'ENOENT' });
+  });
+
+  test('reads the content from a file, as an editor on Windows may save it', async () => {
+    const fixture = await createFixture({ body: 'Closes #12.' });
+    const input = join(fixture.directory, 'résumé of the change.md');
+    await writeFile(input, `\uFEFF${CONTENT.replace('no block', '„žádný“ $HOME `block`').replaceAll('\n', '\r\n')}`);
+
+    const result = runCli(['write', '--input', input], fixture.env, '');
+
+    assert.equal(result.status, 0, result.stderr);
+    const edited = await readFile(join(fixture.directory, 'edited.md'), 'utf8');
+    assert.ok(edited.startsWith(`${BLOCK_START}\n## Summary\n`));
+    assert.ok(edited.includes('- **Before:** „žádný“ $HOME `block`\n'));
+
+    const missing = runCli(['write', '--input', join(fixture.directory, 'none.md')], fixture.env, '');
+    assert.equal(missing.status, 1);
+    assert.match(missing.stderr, /^visual-pr: blocked: cannot read .*none\.md: ENOENT/);
   });
 
   test('takes no run directory', async () => {
@@ -150,7 +146,7 @@ describe('write', () => {
     const result = runCli(['write', '--run-dir', fixture.directory], fixture.env);
 
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /^visual-pr: Usage: cli\.mjs write \[--pr <number> \| --output <path>\] \[--checkout <path>\] < content\.md/);
+    assert.match(result.stderr, /^visual-pr: Usage: cli\.mjs write \[--input <file>\] \[--pr <number> \| --output <path>\] \[--checkout <path>\]/);
   });
 
   test('returns blocked: missing pull request when the branch has none', async () => {
@@ -181,7 +177,7 @@ describe('write', () => {
 
     assert.equal(result.status, 0, result.stderr);
     const added = (await readdir(fixture.directory, { recursive: true })).filter((file) => !before.includes(file));
-    assert.deepEqual(added.sort(), ['edit-args.txt', 'edited.md', 'gh-calls.txt']);
+    assert.deepEqual(added.sort(), ['cwd.txt', 'edited.md', 'gh-calls.txt']);
     const calls = (await readFile(join(fixture.directory, 'gh-calls.txt'), 'utf8')).trim().split('\n');
     assert.deepEqual(calls, ['pr view --json body,headRefOid,number,url', 'pr edit 42 --body-file -']);
   });
@@ -201,7 +197,7 @@ describe('write', () => {
     const result = runCli(['post'], fixture.env);
 
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /^visual-pr: Usage: cli\.mjs write \[--pr <number> \| --output <path>\] \[--checkout <path>\] < content\.md/);
+    assert.match(result.stderr, /^visual-pr: Usage: cli\.mjs write \[--input <file>\] \[--pr <number> \| --output <path>\] \[--checkout <path>\]/);
   });
 });
 
@@ -231,9 +227,8 @@ describe('write --output', () => {
 
   test('AC5: works with no gh on PATH at all', async () => {
     const fixture = await createFixture();
-    await rm(join(fixture.directory, 'gh'));
     const path = await outputIn(fixture);
-    const env = { ...fixture.env, PATH: `${fixture.directory}:/usr/bin:/bin` };
+    const env = { ...withPath([GIT_ONLY], { env: fixture.env, only: true }), ...GIT_ONLY_FAKES };
 
     const result = runCli(['write', '--output', path], env);
 
@@ -253,6 +248,19 @@ describe('write --output', () => {
     assert.equal(again.status, 0, again.stderr);
     assert.equal(await readFile(path, 'utf8'), first);
     assert.match(again.stdout, /\(updated the visual-pr block\)\n$/);
+  });
+
+  test('keeps the CRLF line endings of a file, around and inside the block', async () => {
+    const fixture = await createFixture();
+    const path = await outputIn(fixture, 'Intro\r\n\r\nCloses #12.\r\n');
+
+    assert.equal(runCli(['write', '--output', path], fixture.env).status, 0);
+    const first = await readFile(path, 'utf8');
+    assert.ok(first.endsWith(`${BLOCK_END}\r\n\r\nIntro\r\n\r\nCloses #12.\r\n`));
+    assert.doesNotMatch(first, /[^\r]\n/);
+
+    assert.equal(runCli(['write', '--output', path], fixture.env).status, 0);
+    assert.equal(await readFile(path, 'utf8'), first);
   });
 
   test('AC5: a contract violation or missing content leaves the file as it was', async () => {
@@ -299,25 +307,20 @@ describe('write --output', () => {
 // MEI-303: a work item across repos opens one PR per repo, each from its own worktree, so the CLI runs
 // git and gh in the checkout it is given rather than where it was started.
 describe('write --checkout', () => {
-  const logCwd = (script) => script.replace('#!/bin/sh\n', '#!/bin/sh\npwd -P >> "$FAKE_IO/cwd.txt"\n');
-
   test('runs git and gh in the checkout, for a PR and for an output file', async () => {
     const fixture = await createFixture();
-    await writeFile(join(fixture.directory, 'gh'), logCwd(FAKE_GH));
-    await writeFile(join(fixture.directory, 'git'), logCwd(FAKE_GIT));
-    const checkout = await mkdtemp(join(tmpdir(), 'visual-pr-checkout-'));
+    const checkout = tempRoot();
 
     const result = runCli(['write', '--checkout', checkout], fixture.env);
     assert.equal(result.status, 0, result.stderr);
     const ran = (await readFile(join(fixture.directory, 'cwd.txt'), 'utf8')).trim().split('\n');
-    const real = spawnSync('pwd', ['-P'], { cwd: checkout, encoding: 'utf8' }).stdout.trim();
+    const real = realpathSync.native(checkout);
     assert.ok(ran.length >= 3, 'git rev-parse, gh pr view and gh pr edit ran');
     assert.ok(ran.every((dir) => dir === real), `every command ran in the checkout: ${ran.join(', ')}`);
 
     const path = join(fixture.directory, 'description.md');
     const file = runCli(['write', '--checkout', checkout, '--output', path], fixture.env);
     assert.equal(file.status, 0, file.stderr);
-    await rm(checkout, { recursive: true, force: true });
   });
 
   test('a checkout that does not exist is blocked', async () => {

@@ -7,10 +7,11 @@
 // Usage: node detect.mjs [repo-root]   (defaults to the current directory)
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, join, relative, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
+import { program } from './program.mjs';
 
 // Directories never worth descending into: dependencies, build output, VCS and
 // agent tooling. `sdks` is where Pulumi generates bridged-provider SDKs.
@@ -60,7 +61,7 @@ const UPSTREAM_PULUMI_SKILLS = [
 const STANDARD_TASKS = ['build', 'typecheck', 'type-check', 'check-types', 'lint', 'test'];
 
 function defaultRun(command, args, cwd) {
-  const result = spawnSync(command, args, { cwd, encoding: 'utf8', timeout: 15000 });
+  const result = spawnSync(program(command), args, { cwd, encoding: 'utf8', timeout: 15000 });
   if (result.error || result.status !== 0) return null;
   return result.stdout.trim();
 }
@@ -296,7 +297,7 @@ function findPulumiProjects(root) {
 function detectGit(root, run) {
   const origin = run('git', ['remote', 'get-url', 'origin'], root);
   const head = run('git', ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], root);
-  const repoName = origin?.replace(/\.git$/, '').split(/[/:]/).pop() || null;
+  const repoName = origin?.replace(/\.git$/, '').split(/[/:\\]/).pop() || null;
   return {
     origin,
     github: origin ? /github\.com[:/]/.test(origin) : false,
@@ -305,9 +306,8 @@ function detectGit(root, run) {
   };
 }
 
-function detectApm(root, run) {
+function detectApm(root) {
   const manifest = readText(join(root, 'apm.yml'));
-  const versionOutput = run('apm', ['--version'], root);
   const deployed = ['.claude/skills', '.agents/skills'].flatMap((dir) => {
     try {
       return readdirSync(join(root, dir));
@@ -318,7 +318,6 @@ function detectApm(root, run) {
   const mcpJson = readText(join(root, '.mcp.json')) ?? '';
   return {
     manifest: manifest !== null,
-    cli: versionOutput?.match(/\d+\.\d+\.\d+/)?.[0] ?? null,
     pulumiMcp: /mcp\.ai\.pulumi\.com/.test(`${manifest ?? ''}\n${mcpJson}`),
     pulumiSkills: UPSTREAM_PULUMI_SKILLS.filter((skill) => deployed.includes(skill)),
   };
@@ -357,7 +356,7 @@ export function detect(rootDir = process.cwd(), { run = defaultRun } = {}) {
     repoName: git.repoName ?? rootPkg?.name?.split('/').pop() ?? basename(root),
     git,
     pulumi: { projects: findPulumiProjects(root), cli: detectPulumiCli(root, run) },
-    apm: detectApm(root, run),
+    apm: detectApm(root),
     agentFiles: agentFiles(root),
     githubWorkflows: isDirectory(join(root, '.github', 'workflows')),
     node: null,
@@ -393,6 +392,6 @@ export function detect(rootDir = process.cwd(), { run = defaultRun } = {}) {
   return report;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (process.argv[1] && existsSync(process.argv[1]) && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   process.stdout.write(`${JSON.stringify(detect(process.argv[2] ?? process.cwd()), null, 2)}\n`);
 }

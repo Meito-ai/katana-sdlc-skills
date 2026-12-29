@@ -33,18 +33,23 @@ export function findBlock(body) {
   return { end, start };
 }
 
+/** The line ending a text uses; GitHub's web editor and Windows editors write CRLF. */
+export const eolOf = (text) => (text.includes('\r\n') ? '\r\n' : '\n');
+
 // Replaces the block in place, or puts a new one at the top so the summary is
 // the first thing a reviewer sees, above whatever the author already wrote.
 export function upsertBlock(body, block) {
-  const text = (body ?? '').replaceAll('\r\n', '\n');
+  const text = body ?? '';
+  const eol = eolOf(text);
+  const ours = block.replaceAll('\n', eol);
   const range = findBlock(text);
 
   if (range) {
-    return { action: 'updated', body: text.slice(0, range.start) + block + text.slice(range.end) };
+    return { action: 'updated', body: text.slice(0, range.start) + ours + text.slice(range.end) };
   }
 
   const rest = text.trim();
-  return { action: 'created', body: rest ? `${block}\n\n${rest}` : block };
+  return { action: 'created', body: rest ? `${ours}${eol}${eol}${rest}` : ours };
 }
 
 export function assertHeadMatchesPullRequest({ localSha, pullRequestHeadSha }) {

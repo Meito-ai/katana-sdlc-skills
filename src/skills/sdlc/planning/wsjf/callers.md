@@ -25,5 +25,8 @@ publication preview; otherwise leave them unwritten and say so. Append `, provis
 Replace or append `## WSJF` in place without altering other lines:
 
 ```bash
-node <skill-dir>/scripts/wsjf.mjs upsert --description <current.md> --bv N --rroe N --tc N --size N --scored <today>
+node '<skill-dir>/scripts/wsjf.mjs' upsert --description '<current.md>' --bv N --rroe N --tc N --size N --scored <today> > '<updated.md>'
 ```
+
+Both files are temporary, outside the repo. Send the updated file, not text copied from the terminal, which
+can garble non-English characters on Windows.

@@ -68,8 +68,8 @@ actions: `glab issue note <iid> -m "/relate #<n>"` (Premium: `/blocked_by #<n>`)
 
 ## 6. Comment
 
-**Native.** `glab issue note <iid> -m <text>` (keep comment text off column 1 if it starts with `/`, which
-GitLab executes as a quick action).
+**Native.** `glab api projects/<group%2Fproject>/issues/<iid>/notes -F 'body=@<file>'`, which posts the file's
+text (off column 1 if it starts with `/`, which GitLab executes as a quick action).
 
 ## 7. Labels
 

@@ -1,39 +1,31 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { after, describe, test } from 'node:test';
+import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+
+import { fakeClis, withPath } from '../helpers/fake-cli.js';
+import { tempRoot } from '../helpers/git-fixture.js';
 
 // merged.mjs answers one question from live host data: is every required PR/MR merged into the base
 // it was meant for? Exit 0 is the only answer that lets check-merge move an issue.
 
 const script = fileURLToPath(new URL('../../src/skills/sdlc/delivery/check-merge/scripts/merged.mjs', import.meta.url));
-const dir = mkdtempSync(join(tmpdir(), 'katana-check-merge-'));
-after(() => rmSync(dir, { recursive: true, force: true }));
+const dir = tempRoot();
 
 const API = 'https://github.com/acme/api/pull/3';
 const WEB = 'https://gitlab.com/acme/platform/web/-/merge_requests/5';
 
 const bin = join(dir, 'bin');
-mkdirSync(bin);
-for (const tool of ['gh', 'glab']) {
-  writeFileSync(
-    join(bin, tool),
-    `#!${process.execPath}
-const { appendFileSync, readFileSync } = require('node:fs');
-const args = process.argv.slice(2);
-appendFileSync(process.env.FAKE_LOG, JSON.stringify({ tool: ${JSON.stringify(tool)}, args }) + '\\n');
-const repo = args.indexOf('-R');
-const key = repo === -1 ? args[2] : args[repo + 1] + '/-/merge_requests/' + args[2];
-const answer = JSON.parse(readFileSync(process.env.FAKE_STATE, 'utf8'))[key];
-if (answer === undefined) { console.error('HTTP 502: bad gateway'); process.exit(1); }
-console.log(typeof answer === 'string' ? answer : JSON.stringify(answer));
-`,
-  );
-  chmodSync(join(bin, tool), 0o755);
-}
+const host = (tool) => `
+  fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify({ tool: '${tool}', args }) + '\\n');
+  const repo = args.indexOf('-R');
+  const key = repo === -1 ? args[2] : args[repo + 1] + '/-/merge_requests/' + args[2];
+  const answer = JSON.parse(fs.readFileSync(process.env.FAKE_STATE, 'utf8'))[key];
+  if (answer === undefined) { console.error('HTTP 502: bad gateway'); process.exit(1); }
+  console.log(typeof answer === 'string' ? answer : JSON.stringify(answer));`;
+const FAKES = fakeClis(bin, { gh: host('gh'), glab: host('glab') });
 
 const gh = (over = {}) => ({ url: API, state: 'MERGED', baseRefName: 'main', mergedAt: '2026-12-01T10:00:00Z', ...over });
 const gl = (over = {}) => ({ web_url: WEB, state: 'merged', target_branch: 'main', merged_at: '2026-12-01T11:00:00Z', ...over });
@@ -46,7 +38,7 @@ function run(args, hosts, path = bin) {
   writeFileSync(log, '');
   const res = spawnSync(process.execPath, [script, ...args], {
     encoding: 'utf8',
-    env: { PATH: path, FAKE_STATE: state, FAKE_LOG: log },
+    env: { ...withPath([path], { only: true }), ...FAKES, FAKE_STATE: state, FAKE_LOG: log },
   });
   return {
     status: res.status,
