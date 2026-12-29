@@ -1,5 +1,28 @@
 # katana-sdlc-skills
 
+## 0.24.0
+
+### Minor Changes
+
+- [#177](https://github.com/Meito-ai/katana-sdlc-skills/pull/177) - `build-up-spec` now recommends vertical slicing, horizontal slicing or no slicing in the last interview round, and records your choice on the epic, for example `Slicing: vertical, balanced`. It makes an item one ticket when it has a single valuable outcome, whatever its size, and an epic when it has more.
+  - `check-ready` no longer reports a small epic without that line as ready. It names the missing strategy, and `intake` routes the epic to `slice-spec`. To build an existing epic whole, add `Slicing: none` to its card.
+
+- [#177](https://github.com/Meito-ai/katana-sdlc-skills/pull/177) - `slice-spec` now cuts an epic into the fewest slices worth releasing alone, or by architecture, instead of into tickets sized for one agent session.
+  - Pick `vertical, balanced` (the default), `vertical, coarse` (one slice per business capability) or `horizontal` (one ticket per repo, app or service). `fine` and the maximum number of new tickets are gone.
+  - A breakdown of one slice creates no ticket: it offers to build the epic whole instead.
+  - More than seven slices come with an explanation of why they are worth their overhead.
+
+### Patch Changes
+
+- [#177](https://github.com/Meito-ai/katana-sdlc-skills/pull/177) - `slice-spec` can now change the strategy of an epic that already has tickets. It keeps started and finished tickets, lists the unstarted ones it would replace, and after your approval publishes the new tickets before it closes the old ones with a link. A rerun finishes a change that stopped partway.
+  - When such an epic is changed to `Slicing: none`, `implement-issue` builds only the requirements its remaining tickets do not cover.
+
+- [#179](https://github.com/Meito-ai/katana-sdlc-skills/pull/179) - `implement-issue` and `open-pr` now cut what a change doesn't need before its PR is ready. A fresh reviewer asks what can go from the code, tests and docs while every criterion still holds, and the PR says what went. `open-pr` runs this pass on a branch that has no result yet, so it can commit cuts before it opens the PR.
+
+- [#177](https://github.com/Meito-ai/katana-sdlc-skills/pull/177) - `slice-spec` now plans feature toggles when setup recorded a toggle solution or the spec names a toggle. The epic gets a rollout plan with what each toggle covers, which slices are released together and when the toggle is removed, and each ticket behind a toggle names it.
+
+- [#177](https://github.com/Meito-ai/katana-sdlc-skills/pull/177) - `setup-katana-skills` now asks for a default slicing strategy, your feature-toggle solution and whether to plan toggles per feature or per epic, and saves them under `### Slicing`. Run `/setup-katana-skills slicing` to add or change only these lines. Without them, Katana uses `vertical, balanced` and says so.
+
 ## 0.23.3
 
 ### Patch Changes
