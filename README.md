@@ -27,8 +27,9 @@ can fill several roles.
 
 ![A PO or Engineer approves the spec. A PD supplies missing UX design and an Engineer approves significant technical design before coding. An Engineer, PO or PD reviews and merges the PR.](./docs/diagrams/lifecycle.svg)
 
-Start with `/intake` for a new request, `/tech-design <id>` to settle a significant design on its
-own, or `/implement-issue <id>` (or a direct request) to build, test, review, and open a PR.
+Start with `/intake` for a new request, `/ux-design <id>` (optional) to critique UX proposals and
+publish designer-approved handoffs, `/tech-design <id>` to settle a significant technical design on
+its own, or `/implement-issue <id>` (or a direct request) to build, test, review, and open a PR.
 
 [Open the full workflow map to zoom in on planning, design, delivery, and PR monitoring](./docs/diagrams/map.svg)
 
@@ -140,10 +141,14 @@ cases, then previews grounded criteria:
 >
 > **AC2.** If the session has expired, the endpoint shall return HTTP 401.
 
-Routine changes follow existing codebase patterns without a design interruption. When an open
-choice is architecturally significant (new boundaries, durable state, security boundaries, or
-hard-to-reverse commitments), `build-up-spec` offers to settle it now with `tech-design` or defer it
-with `needs-tech-design`. Nothing is published to the tracker before product approval.
+Routine changes follow existing codebase patterns without a technical design interruption. When the
+optional `ux-design` skill is installed, `build-up-spec` resolves UX timing independently of
+technical design — offering no UX needed, already approved, design now (`/ux-design`), or defer to
+a PD (`needs-ui-design`, suggesting `/ux-design <id>` after publication). Teams without it retain
+the manual UX workflow. When an open technical choice is architecturally significant (new
+boundaries, durable state, security boundaries, or hard-to-reverse commitments), `build-up-spec`
+offers to settle it now with `tech-design` or defer it with `needs-tech-design`. Nothing is
+published to the tracker before product approval.
 
 ### Bug · Reproduce before drafting
 
@@ -230,7 +235,7 @@ for the PR completing an item).
 
 ## Skills catalog
 
-Katana publishes **23 skills** organized by purpose. Each link opens the shipped source.
+Katana publishes **24 skills** organized by purpose. Each link opens the shipped source.
 
 <!-- catalog:start -->
 
@@ -248,7 +253,7 @@ Katana publishes **23 skills** organized by purpose. Each link opens the shipped
 
 - **[`intake`](./src/skills/sdlc/planning/intake)** <!-- stamp: d3745f6cc050 --> Surveys the codebase, checks readiness, answers questions or links duplicates, routes planning work to `build-up-spec`, `bug-intake`, or `slice-spec`, and reports when work is ready for `implement-issue`. Uses `survey-area`, `check-ready`, `issue-tracker`, and `resolve-workspace` in a factory repo. Adapted from `warpdotdev/warp-factory-examples` (MIT) and `mattpocock/skills` (MIT).
 - **[`bug-intake`](./src/skills/sdlc/planning/bug-intake)** <!-- stamp: 92b559c08cd9 --> Reproduces a reported bug, collects missing evidence in one inquiry when needed, and publishes a bug ticket after confirmation or explicit human go-ahead. Uses `survey-area`, `draft-spec`, `check-ready`, `issue-tracker`, `resolve-workspace` in a factory repo, and optionally `wsjf` or `build-up-spec`. Adapted from `mattpocock/skills` (MIT).
-- **[`build-up-spec`](./src/skills/sdlc/planning/build-up-spec)** <!-- stamp: acc90bb3683b --> Turns a rough idea into an approved, testable issue or epic PRD without publishing before product approval, and recommends how to slice an epic. Uses `survey-area`, `draft-spec`, `tech-design`, `outcome-framing`, `slice-spec`, `issue-tracker`, `resolve-workspace` in a factory repo, and optionally `wsjf` or `bug-intake`. Installs `grilling` from `mattpocock/skills` at `^1.3.2`. Adapted from `mattpocock/skills` (MIT).
+- **[`build-up-spec`](./src/skills/sdlc/planning/build-up-spec)** <!-- stamp: acc90bb3683b --> Turns a rough idea into an approved, testable issue or epic PRD without publishing before product approval, and recommends how to slice an epic. Uses `survey-area`, `draft-spec`, `tech-design`, `outcome-framing`, `slice-spec`, `issue-tracker`, `resolve-workspace` in a factory repo, and optionally `ux-design`, `wsjf`, or `bug-intake`. Installs `grilling` from `mattpocock/skills` at `^1.3.2`. Adapted from `mattpocock/skills` (MIT).
 - **[`draft-spec`](./src/skills/sdlc/planning/draft-spec)** <!-- stamp: 1e1d433a27c2 --> Writes grounded EARS issues and epic PRDs from settled decisions, preserving repository scope and proposing labels.
 - **[`outcome-framing`](./src/skills/sdlc/planning/outcome-framing)** <!-- stamp: 750f55cb680d --> Reframes an epic around a named beneficiary and measurable outcome.
 - **[`wsjf`](./src/skills/sdlc/planning/wsjf)** <!-- stamp: cdce3403f972 --> Scores and ranks comparable issues or epics by cost of delay divided by size, with optional ad hoc calibration examples for the current run.
@@ -259,6 +264,7 @@ Katana publishes **23 skills** organized by purpose. Each link opens the shipped
 ### Design
 
 - **[`tech-design`](./src/skills/sdlc/design/tech-design)** <!-- stamp: 06797bb1e672 --> Checks whether open choices are routine or significant, evaluates whether existing behavior suffices, compares options and risks for significant choices, and records an approved technical design before coding. Uses `issue-tracker` and `resolve-workspace` in a factory repo. Installs `codebase-design` from `mattpocock/skills` at `^1.3.2`. Adapted from `mattpocock/skills` (MIT) and `DietrichGebert/ponytail` (MIT).
+- **[`ux-design`](./src/skills/sdlc/design/ux-design)** <!-- stamp: 72d546943759 --> Shapes a UX proposal or ingests a supplied design, critiques each revision in a separate pass (or review-only mode with zero writes), obtains explicit Product Designer approval for the exact revision and destinations, and publishes an engineering handoff under `## Sources` (linking only affected UI slices while leaving `needs-ui-design` removal to the designer). Uses `issue-tracker` and `resolve-workspace` in a factory repo. Installs target-scoped `impeccable` from `pbakaus/impeccable` at `skill-v4.13.22` and individual `design-critique` and `design-handoff` folders from `anthropics/knowledge-work-plugins` at `cda82fc853026cda5cfac488ea6d931cf5c89859` (requires APM 0.39.4+). Adapted from `mattpocock/skills` (MIT).
 
 ### Delivery
 
@@ -278,7 +284,7 @@ Katana publishes **23 skills** organized by purpose. Each link opens the shipped
 
 <!-- stats:start -->
 
-**23** published skills · **8** optional end-to-end evaluation scenarios (`npm run eval`; listing runs no model).
+**24** published skills · **9** optional end-to-end evaluation scenarios (`npm run eval`; listing runs no model).
 
 <!-- stats:end -->
 

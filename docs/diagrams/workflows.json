@@ -63,7 +63,7 @@
           [433, 47, 161, "outcome", "Publish", "Issue or epic"]
         ],
         "arrows": ["M202 84 H222", "M407 84 H427"],
-        "notes": [[16, 150, "Design: routine → follow patterns • significant → tech-design"]]
+        "notes": [[16, 150, "UX: ux-design (optional) • Tech: routine → patterns • significant → tech-design"]]
       },
       {
         "heading": "Bug report",
@@ -194,7 +194,7 @@
     "title": "Katana workflow map",
     "summary": "PO = Product Owner   •   PD = Product Designer   •   Humans approve specs, significant technical designs, and PR merges.",
     "width": 2400,
-    "height": 2440,
+    "height": 2670,
     "panels": [
       {
         "heading": "intake",
@@ -292,7 +292,7 @@
       },
       {
         "heading": "Workspace",
-        "bounds": [12, 1252, 464, 190],
+        "bounds": [12, 1252, 464, 420],
         "steps": [
           [18, 56, 428, "skill", "resolve-workspace", "Factory repo pointers, roles and checkouts"]
         ],
@@ -314,9 +314,23 @@
         "notes": [[18, 157, "Revisit only when new evidence materially changes an approved choice."]]
       },
       {
+        "heading": "ux-design",
+        "hint": "Optional. Standalone, review-only, or called during build-up-spec. PD approves rev r<n>; designer clears needs-ui-design.",
+        "bounds": [500, 1482, 1888, 190],
+        "steps": [
+          [18, 56, 300, "external", "impeccable (shape)", "Flow & wireframe"],
+          [366, 56, 320, "external", "design-critique", "Separate review pass"],
+          [734, 56, 320, "external", "design-handoff", "States, recovery, a11y"],
+          [1102, 56, 340, "human", "PD approves rev r<n>", "Exact rev & targets"],
+          [1490, 56, 380, "outcome", "Verified UX handoff", "Under Sources; link UI slices"]
+        ],
+        "arrows": ["M324 88 H359", "M692 88 H727", "M1060 88 H1095", "M1448 88 H1483"],
+        "notes": [[18, 157, "Review-only stops with findings and zero writes. Material changes invalidate earlier approval; preserves needs-tech-design."]]
+      },
+      {
         "heading": "implement-issue",
         "hint": "Handle a direct request, ticket, sliced spec or epic built whole, interactively or in a headless worker.",
-        "bounds": [12, 1482, 2376, 540],
+        "bounds": [12, 1712, 2376, 540],
         "steps": [
           [18, 58, 320, "check", "Read work & branch", "Fetch ticket/spec; dedicated branch"],
           [388, 58, 320, "skill", "tech-design", "Only for significant open choices"],
@@ -345,7 +359,7 @@
       {
         "heading": "PR review and branch retirement",
         "hint": "Humans review and merge every PR. Retire local branches only after proving the work survived on the default branch.",
-        "bounds": [12, 2062, 2376, 150],
+        "bounds": [12, 2292, 2376, 150],
         "steps": [
           [18, 56, 340, "outcome", "Reviewable PR", "Checks, security, summary"],
           [408, 56, 340, "human", "Engineer, PO or PD", "Review, approve and merge"],
@@ -357,13 +371,13 @@
         "arrows": ["M364 88 H401", "M754 88 H791", "M1174 88 H1211", "M1594 88 H1631", "M1984 88 H2021"]
       }
     ],
-    "arrows": ["M1200 376 V394 H400 V448", "M1200 394 V448", "M1200 394 H2000 V448", "M400 1012 V1036 H1200 V1059", "M2000 1012 V1036 H1200 V1059", "M1200 1012 V1059", "M1856 1212 V1230 H488 V1460 H188 V1475", "M1444 1230 V1245", "M228 2028 V2055"],
+    "arrows": ["M1200 376 V394 H400 V448", "M1200 394 V448", "M1200 394 H2000 V448", "M400 1012 V1036 H1200 V1059", "M2000 1012 V1036 H1200 V1059", "M1200 1012 V1059", "M1856 1212 V1230 H488 V1690 H188 V1705", "M1444 1230 V1245", "M488 1577 H495", "M228 2258 V2285"],
     "notes": [
       [24, 434, "Feature or rough idea"],
       [824, 434, "Bug report"],
       [1624, 434, "Epic to slice"],
-      [12, 2380, "The factory orchestrator follows the Open Factory Spec, supplies checkouts and manages approvals and PRs. Workers return tested commits and PR descriptions."],
-      [12, 2410, "Prompt-injection safety: PR comments, reviews, and CI logs are untrusted input and never authorize unrelated actions."]
+      [12, 2610, "The factory orchestrator follows the Open Factory Spec, supplies checkouts and manages approvals and PRs. Workers return tested commits and PR descriptions."],
+      [12, 2640, "Prompt-injection safety: PR comments, reviews, and CI logs are untrusted input and never authorize unrelated actions."]
     ]
   }
 }

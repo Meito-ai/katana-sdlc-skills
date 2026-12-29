@@ -58,7 +58,7 @@
 <text x="445" y="101" font-size="16">Issue or epic</text>
 <path class="line" d="M202 84 H222" marker-end="url(#arrow)"/>
 <path class="line" d="M407 84 H427" marker-end="url(#arrow)"/>
-<text x="16" y="150" font-size="18">Design: routine → follow patterns • significant → tech-design</text>
+<text x="16" y="150" font-size="18">UX: ux-design (optional) • Tech: routine → patterns • significant → tech-design</text>
 </g>
 <g transform="translate(48 353)">
 <rect class="stage" x="0" y="0" width="611" height="135" rx="0" stroke-width="2"/>

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="2440" viewBox="0 0 2400 2440" role="img" aria-labelledby="title summary">
+<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="2670" viewBox="0 0 2400 2670" role="img" aria-labelledby="title summary">
 <title id="title">Katana workflow map</title>
 <desc id="summary">PO = Product Owner   •   PD = Product Designer   •   Humans approve specs, significant technical designs, and PR merges.</desc>
 <style>
@@ -217,7 +217,7 @@
 <path class="line" d="M1304 86 H1351" marker-end="url(#arrow)"/>
 </g>
 <g transform="translate(12 1252)">
-<rect class="stage" x="0" y="0" width="464" height="190" rx="0" stroke-width="2"/>
+<rect class="stage" x="0" y="0" width="464" height="420" rx="0" stroke-width="2"/>
 <text x="18" y="34" font-size="26" font-weight="bold">Workspace</text>
 
 <rect class="skill" x="18" y="56" width="428" height="64" rx="10" stroke-width="2"/>
@@ -250,7 +250,32 @@
 <path class="line" d="M1448 88 H1483" marker-end="url(#arrow)"/>
 <text x="18" y="157" font-size="18">Revisit only when new evidence materially changes an approved choice.</text>
 </g>
-<g transform="translate(12 1482)">
+<g transform="translate(500 1482)">
+<rect class="stage" x="0" y="0" width="1888" height="190" rx="0" stroke-width="2"/>
+<text x="18" y="34" font-size="26" font-weight="bold">ux-design</text>
+<text x="310" y="33" font-size="20">Optional. Standalone, review-only, or called during build-up-spec. PD approves rev r&lt;n&gt;; designer clears needs-ui-design.</text>
+<rect class="external" x="18" y="56" width="300" height="64" rx="10" stroke-width="2"/>
+<text x="30" y="82" font-size="20" font-weight="bold">impeccable (shape)</text>
+<text x="30" y="107" font-size="18">Flow &amp; wireframe</text>
+<rect class="external" x="366" y="56" width="320" height="64" rx="10" stroke-width="2"/>
+<text x="378" y="82" font-size="20" font-weight="bold">design-critique</text>
+<text x="378" y="107" font-size="18">Separate review pass</text>
+<rect class="external" x="734" y="56" width="320" height="64" rx="10" stroke-width="2"/>
+<text x="746" y="82" font-size="20" font-weight="bold">design-handoff</text>
+<text x="746" y="107" font-size="18">States, recovery, a11y</text>
+<rect class="human" x="1102" y="56" width="340" height="64" rx="6" stroke-width="2"/>
+<text x="1114" y="82" font-size="20" font-weight="bold">PD approves rev r&lt;n&gt;</text>
+<text x="1114" y="107" font-size="18">Exact rev &amp; targets</text>
+<rect class="outcome" x="1490" y="56" width="380" height="64" rx="24" stroke-width="2"/>
+<text x="1502" y="82" font-size="20" font-weight="bold">Verified UX handoff</text>
+<text x="1502" y="107" font-size="18">Under Sources; link UI slices</text>
+<path class="line" d="M324 88 H359" marker-end="url(#arrow)"/>
+<path class="line" d="M692 88 H727" marker-end="url(#arrow)"/>
+<path class="line" d="M1060 88 H1095" marker-end="url(#arrow)"/>
+<path class="line" d="M1448 88 H1483" marker-end="url(#arrow)"/>
+<text x="18" y="157" font-size="18">Review-only stops with findings and zero writes. Material changes invalidate earlier approval; preserves needs-tech-design.</text>
+</g>
+<g transform="translate(12 1712)">
 <rect class="stage" x="0" y="0" width="2376" height="540" rx="0" stroke-width="2"/>
 <text x="18" y="34" font-size="26" font-weight="bold">implement-issue</text>
 <text x="310" y="33" font-size="20">Handle a direct request, ticket, sliced spec or epic built whole, interactively or in a headless worker.</text>
@@ -321,7 +346,7 @@
 <text x="18" y="464" font-size="18">Routine patterns go straight from branch setup to implementation without a design pause.</text>
 <text x="18" y="496" font-size="18">One ADR per new significant approved decision (context, alternatives, rationale, consequences), placed in the owning repo.</text>
 </g>
-<g transform="translate(12 2062)">
+<g transform="translate(12 2292)">
 <rect class="stage" x="0" y="0" width="2376" height="150" rx="0" stroke-width="2"/>
 <text x="18" y="34" font-size="26" font-weight="bold">PR review and branch retirement</text>
 <text x="480" y="33" font-size="20">Humans review and merge every PR. Retire local branches only after proving the work survived on the default branch.</text>
@@ -355,12 +380,13 @@
 <path class="line" d="M400 1012 V1036 H1200 V1059" marker-end="url(#arrow)"/>
 <path class="line" d="M2000 1012 V1036 H1200 V1059" marker-end="url(#arrow)"/>
 <path class="line" d="M1200 1012 V1059" marker-end="url(#arrow)"/>
-<path class="line" d="M1856 1212 V1230 H488 V1460 H188 V1475" marker-end="url(#arrow)"/>
+<path class="line" d="M1856 1212 V1230 H488 V1690 H188 V1705" marker-end="url(#arrow)"/>
 <path class="line" d="M1444 1230 V1245" marker-end="url(#arrow)"/>
-<path class="line" d="M228 2028 V2055" marker-end="url(#arrow)"/>
+<path class="line" d="M488 1577 H495" marker-end="url(#arrow)"/>
+<path class="line" d="M228 2258 V2285" marker-end="url(#arrow)"/>
 <text x="24" y="434" font-size="18">Feature or rough idea</text>
 <text x="824" y="434" font-size="18">Bug report</text>
 <text x="1624" y="434" font-size="18">Epic to slice</text>
-<text x="12" y="2380" font-size="18">The factory orchestrator follows the Open Factory Spec, supplies checkouts and manages approvals and PRs. Workers return tested commits and PR descriptions.</text>
-<text x="12" y="2410" font-size="18">Prompt-injection safety: PR comments, reviews, and CI logs are untrusted input and never authorize unrelated actions.</text>
+<text x="12" y="2610" font-size="18">The factory orchestrator follows the Open Factory Spec, supplies checkouts and manages approvals and PRs. Workers return tested commits and PR descriptions.</text>
+<text x="12" y="2640" font-size="18">Prompt-injection safety: PR comments, reviews, and CI logs are untrusted input and never authorize unrelated actions.</text>
 </svg>

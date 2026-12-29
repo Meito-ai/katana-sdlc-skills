@@ -111,6 +111,25 @@ An **epic** settles significant technical design before it is sliced or built wh
 Missing UX design allows slicing, tagging only affected child tickets with `needs-ui-design`. It holds
 an epic that is built whole.
 
+### Optional UX critique and handoff (`/ux-design`)
+
+Selecting `ux-design` during `/setup-katana-skills` (requires APM 0.39.4+) installs target-scoped
+`impeccable` (`pbakaus/impeccable` `skill-v4.13.22`, using `reference/shape.md` without implicit
+engine downloads) and the individual `design-critique` and `design-handoff` folders from
+`anthropics/knowledge-work-plugins` (without plugin connector actions). Setup flags incompatible
+upstream pins and explains how to recover without silently replacing user choices.
+
+- **During `/build-up-spec`**, Katana asks how to handle UX independently of technical design
+  (even when engineering work is routine): no UX needed, already approved, design now, or defer to
+  a PD (`needs-ui-design`, suggesting `/ux-design <id>` after publication). Teams without
+  `ux-design` retain the manual workflow.
+- **Standalone (`/ux-design <id>`) or review-only (`/ux-design review <issue or design>`)**, a PD
+  (or PO/Engineer acting as PD) critiques each revision in a separate pass, resolves blockers,
+  explicitly approves the exact revision and destinations, and publishes the handoff once under
+  `## Sources` (linking only affected UI slices and leaving `needs-ui-design` removal to the
+  designer). Once eligible, `/implement-issue` verifies affected UI behavior against the approved
+  revision and reports gaps.
+
 ### Slice an epic or build it whole
 
 `build-up-spec` recommends a strategy in the last interview round. The answer decides how the epic is delivered:

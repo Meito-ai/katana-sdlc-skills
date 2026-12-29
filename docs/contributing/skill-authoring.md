@@ -42,7 +42,8 @@ Skills under `src/skills/sdlc/` are organized by purpose:
 
 - **`src/skills/sdlc/planning/<name>`** — intake, bug triage, spec building, EARS drafting, outcome
   framing, WSJF scoring, epic slicing, codebase survey, and readiness checks.
-- **`src/skills/sdlc/design/<name>`** — technical design (`tech-design`).
+- **`src/skills/sdlc/design/<name>`** — technical design (`tech-design`) and optional UX critique
+  and handoff (`ux-design`).
 - **`src/skills/sdlc/delivery/<name>`** — implementation (`implement-issue`), targeted security
   review (`security-review`), PR publishing and monitoring (`open-pr`), post-merge checks
   (`check-merge`), and GitHub PR visual summaries (`visual-pr`).
@@ -60,7 +61,7 @@ for factory definitions. Keep implementation-specific examples in the
 ### Invocation policy (`disable-model-invocation`)
 
 - **Model-invoked skills omit `disable-model-invocation`.** Any skill another skill can call —
-  including `tech-design`, `implement-issue`, `security-review`, `open-pr`, `check-merge`, `visual-pr`,
+  including `tech-design`, `ux-design`, `implement-issue`, `security-review`, `open-pr`, `check-merge`, `visual-pr`,
   `draft-spec`, `outcome-framing`, `wsjf`, `slice-spec`, `survey-area`, `check-ready`,
   `resolve-workspace`, `bare-clone-workflow`, `branch-shutdown`, and `issue-tracker` — stays
   model-invoked so higher-level skills can invoke it via the `Skill` tool.
@@ -119,8 +120,8 @@ kept byte-identical by `test/skills/copies-and-licenses.spec.js`:
 - **`scripts/worktree.mjs`** (`bare-clone-workflow`, `branch-shutdown`): shared worktree removal and
   registration, with the git helpers the scripts beside it import.
 - **`interview.md`** (`setup-factory-repo`, `clone-code-repos`, `setup-katana-skills`,
-  `build-up-spec`, `bug-intake`, `tech-design`): shared structured interview guide adapted from
-  `grilling` (see [apm.md](apm.md#why-six-skills-carry-a-copy-of-interviewmd)).
+  `build-up-spec`, `bug-intake`, `tech-design`, `ux-design`): shared structured interview guide adapted from
+  `grilling` (see [apm.md](apm.md#why-seven-skills-carry-a-copy-of-interviewmd)).
 
 Edit one copy and copy it to its peers; `npm test` fails if any copy drifts.
 

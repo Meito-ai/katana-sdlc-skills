@@ -69,17 +69,17 @@ which CI checks.
   version over the one you are editing. A skill that calls a sibling says so in its `SKILL.md`,
   `setup-katana-skills` installs both, and `scripts/validate-skills.js` rejects the declaration.
 
-## Why six skills carry a copy of `interview.md`
+## Why seven skills carry a copy of `interview.md`
 
-`setup-factory-repo`, `clone-code-repos`, `setup-katana-skills`, `build-up-spec`, `bug-intake`, and
-`tech-design` each ship the same `interview.md`: the rounds protocol of `grilling`
+`setup-factory-repo`, `clone-code-repos`, `setup-katana-skills`, `build-up-spec`, `bug-intake`,
+`tech-design`, and `ux-design` each ship the same `interview.md`: the rounds protocol of `grilling`
 (`mattpocock/skills` v1.3.2, MIT), adapted with katana's question format, numbering, compact replies
 and approvals, and credited in each skill's frontmatter and `LICENSE-mattpocock-skills`.
 
 The factory skills started it because a user-wide install conflicts when another skill manager
 already linked `~/.claude/skills/grilling`. The other interviewing skills carry the same copy so
 every Katana interview asks, numbers, and approves consistently; `build-up-spec` still declares
-upstream `grilling` as well. `test/skills/copies-and-licenses.spec.js` keeps all six copies
+upstream `grilling` as well. `test/skills/copies-and-licenses.spec.js` keeps all seven copies
 byte-identical.
 
 ## How consumers install this repo
