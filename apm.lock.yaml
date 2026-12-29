@@ -865,20 +865,20 @@ dependencies:
     .agents/skills/ux-design/LICENSE-mattpocock-skills: sha256:f9776409d2cfebb8358932b8eb1f10f13318ae9f2ac32711ff98a9ef8313420d
     .agents/skills/ux-design/SKILL.md: sha256:c5fa145cf5e056cd8d2a8c40b4e68b9b4fe78203ad8a14895d641d77a46cf164
     .agents/skills/ux-design/apm.yml: sha256:87846a60f1ce5b45261d1bb2111189e8997d90bd1b997edef048054c72870979
-    .agents/skills/ux-design/critique.md: sha256:f15208e4344ab510aa6c99ccc67994be3b1120b3038323f33bb57f9a5410ef47
-    .agents/skills/ux-design/handoff.md: sha256:51dfb81b6011ae0912b22ccfd37ae1aabb9d38692a9e0bdc20f571c7af7895e7
+    .agents/skills/ux-design/critique.md: sha256:2eeee90ce7484c006cbf3b02b87e3e475864e9cf49468da9e1de021d03794931
+    .agents/skills/ux-design/handoff.md: sha256:87655b8296df6320262c022ec53d8238730afb5474c1a058a56c369d7d08caee
     .agents/skills/ux-design/interview.md: sha256:dfa767c943900430c4da7d810023cc43b1a2ad75ef898a77a9528335a19a9482
     .agents/skills/ux-design/recovery.md: sha256:fa4628402ff2417a8baf423bdaae138eb657de4253ca0bcbdc7cb6a32fe1e21e
     .claude/skills/ux-design/LICENSE-mattpocock-skills: sha256:f9776409d2cfebb8358932b8eb1f10f13318ae9f2ac32711ff98a9ef8313420d
     .claude/skills/ux-design/SKILL.md: sha256:c5fa145cf5e056cd8d2a8c40b4e68b9b4fe78203ad8a14895d641d77a46cf164
     .claude/skills/ux-design/apm.yml: sha256:87846a60f1ce5b45261d1bb2111189e8997d90bd1b997edef048054c72870979
-    .claude/skills/ux-design/critique.md: sha256:f15208e4344ab510aa6c99ccc67994be3b1120b3038323f33bb57f9a5410ef47
-    .claude/skills/ux-design/handoff.md: sha256:51dfb81b6011ae0912b22ccfd37ae1aabb9d38692a9e0bdc20f571c7af7895e7
+    .claude/skills/ux-design/critique.md: sha256:2eeee90ce7484c006cbf3b02b87e3e475864e9cf49468da9e1de021d03794931
+    .claude/skills/ux-design/handoff.md: sha256:87655b8296df6320262c022ec53d8238730afb5474c1a058a56c369d7d08caee
     .claude/skills/ux-design/interview.md: sha256:dfa767c943900430c4da7d810023cc43b1a2ad75ef898a77a9528335a19a9482
     .claude/skills/ux-design/recovery.md: sha256:fa4628402ff2417a8baf423bdaae138eb657de4253ca0bcbdc7cb6a32fe1e21e
   source: local
   local_path: ./src/skills/sdlc/design/ux-design
-  content_hash: sha256:f1e69d10092ab214c8f2e3dacb8015bab1ad11ecaa74bab8a74953c2999f3c5d
+  content_hash: sha256:e267ed59be3ad63c5753535053ba31d2261babfd5abccd65ae3443f755c78b90
   is_dev: true
   declared_license: MIT
 - repo_url: _local/visual-pr
@@ -4466,7 +4466,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/design/ux-design
   active_owner: ./src/skills/sdlc/design/ux-design
-  content_hash: sha256:f15208e4344ab510aa6c99ccc67994be3b1120b3038323f33bb57f9a5410ef47
+  content_hash: sha256:2eeee90ce7484c006cbf3b02b87e3e475864e9cf49468da9e1de021d03794931
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/ux-design/handoff.md
@@ -4475,7 +4475,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/design/ux-design
   active_owner: ./src/skills/sdlc/design/ux-design
-  content_hash: sha256:51dfb81b6011ae0912b22ccfd37ae1aabb9d38692a9e0bdc20f571c7af7895e7
+  content_hash: sha256:87655b8296df6320262c022ec53d8238730afb5474c1a058a56c369d7d08caee
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/ux-design/interview.md
@@ -7220,7 +7220,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/design/ux-design
   active_owner: ./src/skills/sdlc/design/ux-design
-  content_hash: sha256:f15208e4344ab510aa6c99ccc67994be3b1120b3038323f33bb57f9a5410ef47
+  content_hash: sha256:2eeee90ce7484c006cbf3b02b87e3e475864e9cf49468da9e1de021d03794931
 - kind: project-relative
   target: claude
   value: .claude/skills/ux-design/handoff.md
@@ -7229,7 +7229,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/design/ux-design
   active_owner: ./src/skills/sdlc/design/ux-design
-  content_hash: sha256:51dfb81b6011ae0912b22ccfd37ae1aabb9d38692a9e0bdc20f571c7af7895e7
+  content_hash: sha256:87655b8296df6320262c022ec53d8238730afb5474c1a058a56c369d7d08caee
 - kind: project-relative
   target: claude
   value: .claude/skills/ux-design/interview.md

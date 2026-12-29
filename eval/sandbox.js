@@ -16,6 +16,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
+import { parseApmDependencies } from '../scripts/sync-readme.js';
 
 const SAFE_ENV_ALLOWLIST = ['LANG', 'LC_ALL', 'TERM', 'SHELL', 'USER', 'LOGNAME', 'TZ'];
 const shellQuote = (v) => `'${String(v).replaceAll("'", `'\\''`)}'`;
@@ -1594,73 +1595,22 @@ function declaredUpstreamSpecs(skillsRoot, excludeSet = new Set()) {
     if (excludeSet.has(skillName)) continue;
     const manifest = join(dir, 'apm.yml');
     if (!existsSync(manifest)) continue;
-    const lines = readFileSync(manifest, 'utf8')
-      .split(/\r?\n/)
-      .map((line) => line.replace(/(?:^|\s+)#.*$/, ''));
-    let inDeps = false;
-    let inApm = false;
-    let current = null;
-    let listKey = null;
-    const flush = () => {
-      if (!current) return;
-      if (current.path) {
-        const cleanPath = current.path.replace(/^\/+|\/+$/g, '');
+    for (const dep of parseApmDependencies(readFileSync(manifest, 'utf8'))) {
+      const repo = dep.git.replace(/^https?:\/\/[^/]+\//i, '').replace(/\.git$/i, '');
+      if (dep.path) {
+        const cleanPath = dep.path.replace(/^\/+|\/+$/g, '');
         const leaf = cleanPath.split('/').at(-1);
-        if (isSafeRelPath(current.git) && isSafeRelPath(cleanPath) && isSafeSkillName(leaf)) {
-          specs.push({ repo: current.git, name: leaf, path: cleanPath, targets: current.targets });
+        if (isSafeRelPath(repo) && isSafeRelPath(cleanPath) && isSafeSkillName(leaf)) {
+          specs.push({ repo, name: leaf, path: cleanPath, targets: dep.targets });
         }
       }
-      for (const rel of current.skills) {
+      for (const rel of dep.skills) {
         const leaf = rel.split('/').at(-1);
         if (isSafeRelPath(rel) && isSafeSkillName(leaf)) {
-          specs.push({ repo: current.git, name: leaf, path: null, targets: current.targets });
+          specs.push({ repo, name: leaf, path: null, targets: dep.targets });
         }
       }
-      current = null;
-      listKey = null;
-    };
-    for (const line of lines) {
-      if (!line.trim()) continue;
-      if (/^\S/.test(line)) {
-        flush();
-        inDeps = /^dependencies:\s*$/.test(line.trim());
-        inApm = false;
-        continue;
-      }
-      if (!inDeps) continue;
-      if (/^[ \t]{1,4}apm:\s*$/.test(line)) {
-        flush();
-        inApm = true;
-        continue;
-      }
-      if (!inApm) continue;
-      const gitMatch = line.match(/^[ \t]+-[ \t]*git:[ \t]*["']?([^\s"']+)["']?[ \t]*$/);
-      if (gitMatch) {
-        flush();
-        current = {
-          git: gitMatch[1].replace(/^https?:\/\/[^/]+\//i, '').replace(/\.git$/i, ''),
-          path: null,
-          skills: [],
-          targets: null,
-        };
-        listKey = null;
-        continue;
-      }
-      if (!current) continue;
-      const pathMatch = line.match(/^[ \t]+path:[ \t]*["']?([^\s"']+)["']?[ \t]*$/);
-      if (pathMatch) {
-        current.path = pathMatch[1];
-        listKey = null;
-        continue;
-      }
-      if (/^[ \t]+skills:[ \t]*$/.test(line)) { listKey = 'skills'; continue; }
-      if (/^[ \t]+targets:[ \t]*$/.test(line)) { listKey = 'targets'; current.targets ??= []; continue; }
-      if (/^[ \t]+[a-zA-Z0-9_-]+:/.test(line)) { listKey = null; continue; }
-      const itemMatch = line.match(/^[ \t]+-[ \t]*["']?([^\s"']+)["']?[ \t]*$/);
-      if (itemMatch && listKey === 'skills') current.skills.push(itemMatch[1]);
-      else if (itemMatch && listKey === 'targets') current.targets.push(itemMatch[1].toLowerCase());
     }
-    flush();
   }
   return specs;
 }

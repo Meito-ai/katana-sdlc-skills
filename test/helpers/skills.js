@@ -2,7 +2,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, posix, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export { frontmatterOf, sectionOf } from '../../scripts/sync-readme.js';
+import { frontmatterOf, parseApmDependencies, sectionOf } from '../../scripts/sync-readme.js';
+export { frontmatterOf, sectionOf };
 
 export const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const SKILLS_ROOT = join(REPO_ROOT, 'src/skills');
@@ -44,49 +45,13 @@ export function stripFrontmatter(markdown) {
   return markdown.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');
 }
 
-/**
- * Extracts `Map<repo, Set<skillPath>>` for every `git: <repo>` entry with a `skills:` list in an
- * `apm.yml`, stripping `#` comments first so comments inside a `skills:` block never truncate matches.
- */
+/** Extracts `Map<repo, Set<skillPath>>` for every `git: <repo>` entry with a `skills:` list in an `apm.yml`. */
 export function parseUpstreamSkillSelections(apmYml) {
-  const lines = apmYml
-    .split(/\r?\n/)
-    .map((line) => line.replace(/(?:^|\s+)#.*$/, ''))
-    .filter((line) => line.trim() !== '');
-
   const selections = new Map();
-  let repo = null;
-  let inSkills = false;
-  for (const line of lines) {
-    if (/^\S/.test(line)) {
-      repo = null;
-      inSkills = false;
-      continue;
-    }
-    const gitMatch = line.match(/^[ \t]+-[ \t]*git:[ \t]*["']?([^\s"']+)["']?[ \t]*$/);
-    if (gitMatch) {
-      repo = gitMatch[1];
-      inSkills = false;
-      continue;
-    }
-    if (!repo) continue;
-    if (/^[ \t]+skills:[ \t]*$/.test(line)) {
-      inSkills = true;
-      continue;
-    }
-    if (/^[ \t]+[a-zA-Z0-9_-]+:/.test(line)) {
-      inSkills = false;
-      continue;
-    }
-    if (inSkills) {
-      const itemMatch = line.match(/^[ \t]+-[ \t]*["']?([^\s"']+)["']?[ \t]*$/);
-      if (itemMatch) {
-        if (!selections.has(repo)) selections.set(repo, new Set());
-        selections.get(repo).add(itemMatch[1]);
-      } else {
-        inSkills = false;
-      }
-    }
+  for (const dep of parseApmDependencies(apmYml, { sections: ['dependencies', 'devDependencies'] })) {
+    if (!dep.skills.length) continue;
+    if (!selections.has(dep.git)) selections.set(dep.git, new Set());
+    for (const rel of dep.skills) selections.get(dep.git).add(rel);
   }
   return selections;
 }
