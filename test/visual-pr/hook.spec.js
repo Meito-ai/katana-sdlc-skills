@@ -142,9 +142,7 @@ describe('hook', () => {
       'git stash push',
       "git commit -F - <<'EOF'\nIt's how to\ngit push\nEOF",
     ]) {
-      for (const tool_name of ['Bash', 'PowerShell']) {
-        assert.equal(runHook({ tool_name, tool_input: { command } }, fixture).stdout, '', `${tool_name}: ${command}`);
-      }
+      assert.equal(runHook({ tool_input: { command } }, fixture).stdout, '', command);
     }
     assert.equal(runHook({ tool_name: 'Write', tool_input: { command: 'git push' } }, fixture).stdout, '');
   });

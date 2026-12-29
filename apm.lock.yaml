@@ -556,7 +556,7 @@ dependencies:
     .agents/skills/paas-pulumi-infra-setup/stacks.md: sha256:47a24647aa005d253fde477b0b1fc1b0d2bd7495b3d7e14c0bcadbb5630abe36
     .agents/skills/paas-pulumi-infra-setup/templates/infra-workflow.yml: sha256:81c3d5406373e7939a2bcd33d13206bf672c88f7f54c5f9e6e07656814d6424e
     .agents/skills/paas-pulumi-infra-setup/templates/mcp-entry.yml: sha256:993fde710e51b55f24a75d2fdd2e10a3d247b9b09e02699cfedf1110ffaaaa7e
-    .agents/skills/paas-pulumi-infra-setup/templates/runbook.md: sha256:91a884e35bc3af91ddec56606b81b7f78d7d9f554ad6eec39941ecda84888d89
+    .agents/skills/paas-pulumi-infra-setup/templates/runbook.md: sha256:50e298a6616468ff1f01192b853df663ada320cdbca8fb93c5e1a4c2fa203e3e
     .claude/skills/paas-pulumi-infra-setup/SKILL.md: sha256:b7e299dd6412c204b351946b88f50dd912285926a6d10ae817a1d3368353fa58
     .claude/skills/paas-pulumi-infra-setup/apm.yml: sha256:5cfd0968e905e67f933a08c42f9050210531a0ace5168598af4398e97af07670
     .claude/skills/paas-pulumi-infra-setup/catalog.md: sha256:1930ce9225043ffc92065a85f9593f304ff0df62305ff2b8c78261efd1bd7b1a
@@ -577,10 +577,10 @@ dependencies:
     .claude/skills/paas-pulumi-infra-setup/stacks.md: sha256:47a24647aa005d253fde477b0b1fc1b0d2bd7495b3d7e14c0bcadbb5630abe36
     .claude/skills/paas-pulumi-infra-setup/templates/infra-workflow.yml: sha256:81c3d5406373e7939a2bcd33d13206bf672c88f7f54c5f9e6e07656814d6424e
     .claude/skills/paas-pulumi-infra-setup/templates/mcp-entry.yml: sha256:993fde710e51b55f24a75d2fdd2e10a3d247b9b09e02699cfedf1110ffaaaa7e
-    .claude/skills/paas-pulumi-infra-setup/templates/runbook.md: sha256:91a884e35bc3af91ddec56606b81b7f78d7d9f554ad6eec39941ecda84888d89
+    .claude/skills/paas-pulumi-infra-setup/templates/runbook.md: sha256:50e298a6616468ff1f01192b853df663ada320cdbca8fb93c5e1a4c2fa203e3e
   source: local
   local_path: ./src/skills/paas/paas-pulumi-infra-setup
-  content_hash: sha256:a615ae9504afe85079d6baef5b87ccf11922b80113a05e38c395ea571aec6285
+  content_hash: sha256:83d24fa1b80440e02acdc9866af8ed27de4ac2568be3db2dddf52c6e3c54d961
   is_dev: true
   declared_license: MIT
 - repo_url: _local/resolve-workspace
@@ -710,7 +710,7 @@ dependencies:
   - .claude/skills/setup-katana-skills/visual-pr.md
   deployed_file_hashes:
     .agents/skills/setup-katana-skills/LICENSE-mattpocock-skills: sha256:f9776409d2cfebb8358932b8eb1f10f13318ae9f2ac32711ff98a9ef8313420d
-    .agents/skills/setup-katana-skills/SKILL.md: sha256:f4b7ca2dff72b25d82bd8389b898b844f995289244ff997a27f16fab8e2f0822
+    .agents/skills/setup-katana-skills/SKILL.md: sha256:3245b7a7bc0e86642493feed09897e4adf4c17e2b6060ce57a29f278142782ed
     .agents/skills/setup-katana-skills/agents-block.md: sha256:0d08419c1f7c9a897ddff5ac3f96a101d9a5986115ae96d9117b3210f20d1172
     .agents/skills/setup-katana-skills/bare-clone.md: sha256:6cbdbc67231891358c578cd09b199136c59c0f2f0774beffe3d1817594abc43e
     .agents/skills/setup-katana-skills/factory-repo.md: sha256:bf5d02cb8ffa8ef0bdc16a0a66f44b21d1fad67d3ec7f7db73db16e9f6672d6b
@@ -723,9 +723,9 @@ dependencies:
     .agents/skills/setup-katana-skills/slicing.md: sha256:0ade1253b9be2fd37ca119b8332e5826d919780561e2e39747f95cdf37b922a7
     .agents/skills/setup-katana-skills/tracker.md: sha256:5721eecd81095d47e1bf5b5c25ab45c760190e09d221498ccfef37fe6030482b
     .agents/skills/setup-katana-skills/upstream-pins.md: sha256:1dbeae64b561917877294b3f1a51689a4a0899134ed8ef6ecab465a9d30bfa2a
-    .agents/skills/setup-katana-skills/visual-pr.md: sha256:da6789c7ca913b185416c6bd2d82bba9eecb13b6aa55794202d47b9011c51c12
+    .agents/skills/setup-katana-skills/visual-pr.md: sha256:4bd6b6290c662d319010e624cd49eb54bf887836a1684248c75682ba7df82f2a
     .claude/skills/setup-katana-skills/LICENSE-mattpocock-skills: sha256:f9776409d2cfebb8358932b8eb1f10f13318ae9f2ac32711ff98a9ef8313420d
-    .claude/skills/setup-katana-skills/SKILL.md: sha256:f4b7ca2dff72b25d82bd8389b898b844f995289244ff997a27f16fab8e2f0822
+    .claude/skills/setup-katana-skills/SKILL.md: sha256:3245b7a7bc0e86642493feed09897e4adf4c17e2b6060ce57a29f278142782ed
     .claude/skills/setup-katana-skills/agents-block.md: sha256:0d08419c1f7c9a897ddff5ac3f96a101d9a5986115ae96d9117b3210f20d1172
     .claude/skills/setup-katana-skills/bare-clone.md: sha256:6cbdbc67231891358c578cd09b199136c59c0f2f0774beffe3d1817594abc43e
     .claude/skills/setup-katana-skills/factory-repo.md: sha256:bf5d02cb8ffa8ef0bdc16a0a66f44b21d1fad67d3ec7f7db73db16e9f6672d6b
@@ -738,10 +738,10 @@ dependencies:
     .claude/skills/setup-katana-skills/slicing.md: sha256:0ade1253b9be2fd37ca119b8332e5826d919780561e2e39747f95cdf37b922a7
     .claude/skills/setup-katana-skills/tracker.md: sha256:5721eecd81095d47e1bf5b5c25ab45c760190e09d221498ccfef37fe6030482b
     .claude/skills/setup-katana-skills/upstream-pins.md: sha256:1dbeae64b561917877294b3f1a51689a4a0899134ed8ef6ecab465a9d30bfa2a
-    .claude/skills/setup-katana-skills/visual-pr.md: sha256:da6789c7ca913b185416c6bd2d82bba9eecb13b6aa55794202d47b9011c51c12
+    .claude/skills/setup-katana-skills/visual-pr.md: sha256:4bd6b6290c662d319010e624cd49eb54bf887836a1684248c75682ba7df82f2a
   source: local
   local_path: ./src/skills/setup-katana-skills
-  content_hash: sha256:5c53c5d18e476d9de7a1305a7a8e9732f4d46696fb058ce1c8f0e18ea23e20fd
+  content_hash: sha256:cb9ada05049daa1a9272e6a3bdbb7a1cbaa1ed2392b57aa0ec727bfbd72fa134
   is_dev: true
 - repo_url: _local/slice-spec
   name: slice-spec
@@ -2702,7 +2702,7 @@ deployments:
   owners:
   - ./src/skills/paas/paas-pulumi-infra-setup
   active_owner: ./src/skills/paas/paas-pulumi-infra-setup
-  content_hash: sha256:91a884e35bc3af91ddec56606b81b7f78d7d9f554ad6eec39941ecda84888d89
+  content_hash: sha256:50e298a6616468ff1f01192b853df663ada320cdbca8fb93c5e1a4c2fa203e3e
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/pulumi-best-practices
@@ -2999,7 +2999,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:f4b7ca2dff72b25d82bd8389b898b844f995289244ff997a27f16fab8e2f0822
+  content_hash: sha256:3245b7a7bc0e86642493feed09897e4adf4c17e2b6060ce57a29f278142782ed
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/setup-katana-skills/agents-block.md
@@ -3116,7 +3116,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:da6789c7ca913b185416c6bd2d82bba9eecb13b6aa55794202d47b9011c51c12
+  content_hash: sha256:4bd6b6290c662d319010e624cd49eb54bf887836a1684248c75682ba7df82f2a
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/slice-spec
@@ -4781,7 +4781,7 @@ deployments:
   owners:
   - ./src/skills/paas/paas-pulumi-infra-setup
   active_owner: ./src/skills/paas/paas-pulumi-infra-setup
-  content_hash: sha256:91a884e35bc3af91ddec56606b81b7f78d7d9f554ad6eec39941ecda84888d89
+  content_hash: sha256:50e298a6616468ff1f01192b853df663ada320cdbca8fb93c5e1a4c2fa203e3e
 - kind: project-relative
   target: claude
   value: .claude/skills/pulumi-best-practices
@@ -5078,7 +5078,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:f4b7ca2dff72b25d82bd8389b898b844f995289244ff997a27f16fab8e2f0822
+  content_hash: sha256:3245b7a7bc0e86642493feed09897e4adf4c17e2b6060ce57a29f278142782ed
 - kind: project-relative
   target: claude
   value: .claude/skills/setup-katana-skills/agents-block.md
@@ -5195,7 +5195,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:da6789c7ca913b185416c6bd2d82bba9eecb13b6aa55794202d47b9011c51c12
+  content_hash: sha256:4bd6b6290c662d319010e624cd49eb54bf887836a1684248c75682ba7df82f2a
 - kind: project-relative
   target: claude
   value: .claude/skills/slice-spec

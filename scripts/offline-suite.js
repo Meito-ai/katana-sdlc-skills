@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
 
 /**
- * Runs the specs that match `patterns` and returns how many tests passed. Throws unless every spec holds a
- * test and none was failed, skipped, left as a todo or cancelled.
+ * Runs the specs that match `patterns`. Throws unless every spec holds a test and none was failed, skipped,
+ * left as a todo or cancelled.
  */
 export function runSpecs(...patterns) {
   const started = process.hrtime.bigint();
@@ -35,5 +35,4 @@ export function runSpecs(...patterns) {
     throw new Error("The offline suite must pass with non-empty specs and zero failed, skipped, todo or cancelled tests.");
   }
   console.log(`All ${passed} offline tests passed in ${elapsedSeconds}s (${tests} total, 0 skipped, 0 failed).`);
-  return passed;
 }

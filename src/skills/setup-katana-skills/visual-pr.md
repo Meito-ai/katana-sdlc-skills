@@ -47,8 +47,5 @@ when unselected or declined.
 }
 ```
 
-Claude Code starts it without a shell, so it is the same on every system, and silent where the skill is not
-installed.
-
 Done when `.claude/settings.json` is valid JSON and runs the refresh hook once when the user wanted it, else
 never.

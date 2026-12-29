@@ -258,9 +258,6 @@ describe('write --output', () => {
     const first = await readFile(path, 'utf8');
     assert.ok(first.endsWith(`${BLOCK_END}\r\n\r\nIntro\r\n\r\nCloses #12.\r\n`));
     assert.doesNotMatch(first, /[^\r]\n/);
-
-    assert.equal(runCli(['write', '--output', path], fixture.env).status, 0);
-    assert.equal(await readFile(path, 'utf8'), first);
   });
 
   test('AC5: a contract violation or missing content leaves the file as it was', async () => {

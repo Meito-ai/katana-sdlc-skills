@@ -96,7 +96,6 @@ After the first `up`, point the DNS A records of the platform's domains at the i
 `staticIp` values from `pulumi stack output servers`.
 
 To work on a server, connect with `ssh -i "$HOME/.ssh/%%project%%-infra" %%ssh-user%%@<publicIp>`.
-From there on, the commands are Linux commands, whatever your own machine runs.
 
 %%card-post-deploy%%
 

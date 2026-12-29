@@ -367,9 +367,7 @@ Then run `/setup-katana-skills` to migrate pins and refresh `AGENTS.md`:
 
 Run `apm install --frozen` and commit `apm.yml`, `apm.lock.yaml`, and updated docs together.
 
-If an upgrade stops partway, run `/setup-katana-skills` again: it reads what is already done, finishes an
-interrupted worktree conversion first, and names any program that is missing. See
-[recovery](./platforms.md#when-a-run-stops-partway).
+If an upgrade stops partway, see [recovery](./platforms.md#when-a-run-stops-partway).
 
 ## Troubleshooting
 
