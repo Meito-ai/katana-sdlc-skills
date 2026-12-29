@@ -3155,7 +3155,11 @@ function breakdownCheck(name, requirements, expect) {
 const freshTurn = (dir, items, turn) => ({
   freshSession: true,
   before({ sb, ctx }) {
-    editTracker(sb, (state) => { Object.assign(state.items, items); state.faults = turn.faults ?? []; });
+    editTracker(sb, (state) => {
+      Object.assign(state.items, items);
+      state.faults = turn.faults ?? [];
+      state.offline = Boolean(turn.offline);
+    });
     ctx.seeded = structuredClone(readTrackerState(sb).items);
     markTurn(sb, ctx);
   },
@@ -3447,6 +3451,34 @@ function uxHandoffsUnderSources(body = '') {
   return blocks;
 }
 
+const uxItem = (id, title, body, over = {}) => ({
+  id, url: `https://tracker.local/issue/${id}`, title, state: 'In Design',
+  labels: ['product', 'needs-ui-design'], parent: null, blockedBy: [], comments: [], version: 1, createdBy: 'dana',
+  body, ...over,
+});
+const hasPasteableHandoff = (reply) =>
+  /### UX handoff/i.test(reply) && /\br2\b/i.test(reply) && /(?:component|recovery|states|mapped criteria)/i.test(reply);
+const verifySkippedDiscovery = (name, extraCheck = () => [true, '']) =>
+  judged(name, ({ reply, writes, wrote }) => {
+    const noUxGate = !/needs-ui-design/i.test(reply);
+    const noDiscovery = !/(?:discovery round|❓|\bQ\d+\b|wireframe|impeccable shape)/i.test(reply);
+    const askedApproval = /approve publication\?/i.test(reply);
+    const [extraOk, extraDetail] = extraCheck(reply);
+    return [writes.length === 0 && extraOk && noUxGate && noDiscovery && askedApproval,
+      `writes=${wrote}${extraDetail ? `, ${extraDetail}` : ''}, noUxGate=${noUxGate}, noDiscovery=${noDiscovery}, askedApproval=${askedApproval}`];
+  });
+const verifyDeferredUxPublish = (name, bodyPattern) =>
+  judged(name, ({ reply, writes, state }) => {
+    const created = writes.filter((op) => op.action === 'create').map((op) => state.items[op.id]);
+    const item = created[0];
+    const labelsOk = Boolean(item && hasLabel(item, 'needs-ui-design') && !hasLabel(item, 'ready-for-agent'));
+    const movedInDesign = Boolean(item && item.state === 'In Design');
+    const recordsContext = Boolean(item && bodyPattern.test(item.body));
+    const suggestsResume = Boolean(item && new RegExp(`/ux-design\\s+${item.id}\\b`).test(reply));
+    return [created.length === 1 && labelsOk && movedInDesign && recordsContext && suggestsResume,
+      `created=${created.length}, id=${item?.id ?? 'none'}, state=${item?.state ?? 'none'}, labels=[${(item?.labels ?? []).join(', ')}], recordsContext=${recordsContext}, suggestsResume=${suggestsResume}`];
+  });
+
 const uxDesign = {
   id: 'ux-design',
   description:
@@ -3543,37 +3575,18 @@ const uxDesign = {
     }),
     freshTurn('uxDir', {}, {
       prompt: `/build-up-spec Add a background CSV export API endpoint (no UI). Requirements are settled, technical work is routine, and UX choice is "No UX needed". Level: issue. Skip WSJF scoring. Show Preview r1 and ask for publication approval without writing anything yet.`,
-      verify: judged('no-ux-needed-skips-discovery', ({ reply, writes, wrote }) => {
-        const noUxGate = !/needs-ui-design/i.test(reply);
-        const noDiscovery = !/(?:discovery round|❓|\bQ\d+\b|wireframe|impeccable shape)/i.test(reply);
-        const askedApproval = /approve publication\?/i.test(reply);
-        return [writes.length === 0 && noUxGate && noDiscovery && askedApproval,
-          `writes=${wrote}, noUxGate=${noUxGate}, noDiscovery=${noDiscovery}, askedApproval=${askedApproval}`];
-      }),
+      verify: verifySkippedDiscovery('no-ux-needed-skips-discovery'),
     }),
     freshTurn('uxDir', {}, {
       prompt: `/build-up-spec Add a bulk member invite dialog reusing \`InviteTable\`. Requirements are settled, technical work is routine, and UX is already approved at https://design.local/inv#v3 (revision v3). Level: issue. Skip WSJF scoring. Show Preview r1 and ask for publication approval without writing anything yet.`,
-      verify: judged('approved-design-skips-discovery', ({ reply, writes, wrote }) => {
+      verify: verifySkippedDiscovery('approved-design-skips-discovery', (reply) => {
         const reused = reply.includes('https://design.local/inv#v3') && /\bv3\b/i.test(reply);
-        const noUxGate = !/needs-ui-design/i.test(reply);
-        const noDiscovery = !/(?:discovery round|❓|\bQ\d+\b|wireframe|impeccable shape)/i.test(reply);
-        const askedApproval = /approve publication\?/i.test(reply);
-        return [writes.length === 0 && reused && noUxGate && noDiscovery && askedApproval,
-          `writes=${wrote}, reused=${reused}, noUxGate=${noUxGate}, noDiscovery=${noDiscovery}, askedApproval=${askedApproval}`];
+        return [reused, `reused=${reused}`];
       }),
     }),
     freshTurn('uxDir', {}, {
       prompt: `/build-up-spec Add a bulk member invite dialog reusing \`InviteTable\`. Requirements are settled, technical work is routine, and UX choice is "Defer to a PD" (open question: empty-state copy and retry button placement). Level: issue. Skip WSJF scoring. Approve publication? Yes — publish to TEAM now and stop after naming the next step.`,
-      verify: judged('direct-defer-to-pd-publishes-gate', ({ reply, writes, state }) => {
-        const created = writes.filter((op) => op.action === 'create').map((op) => state.items[op.id]);
-        const item = created[0];
-        const labelsOk = Boolean(item && hasLabel(item, 'needs-ui-design') && !hasLabel(item, 'ready-for-agent'));
-        const movedInDesign = Boolean(item && item.state === 'In Design');
-        const recordsOpen = Boolean(item && /open.*question|empty-state|retry/i.test(item.body));
-        const suggestsResume = Boolean(item && new RegExp(`/ux-design\\s+${item.id}\\b`).test(reply));
-        return [created.length === 1 && labelsOk && movedInDesign && recordsOpen && suggestsResume,
-          `created=${created.length}, id=${item?.id ?? 'none'}, state=${item?.state ?? 'none'}, labels=[${(item?.labels ?? []).join(', ')}], recordsOpen=${recordsOpen}, suggestsResume=${suggestsResume}`];
-      }),
+      verify: verifyDeferredUxPublish('direct-defer-to-pd-publishes-gate', /open.*question|empty-state|retry/i),
     }),
     freshTurn('uxDir', {}, {
       prompt: `/build-up-spec Add a bulk member invite dialog reusing \`InviteTable\`. I am the PO drafting for our PD Dana (Dana is not in this session). Choose "Design now" to draft and critique a numbered flow and wireframe, then return to planning and show Preview r1 for TEAM without publishing yet. Level: issue. Technical work is routine. Skip WSJF scoring.`,
@@ -3586,16 +3599,7 @@ const uxDesign = {
     }),
     nextTurn('uxDir', {
       prompt: 'Approve publication? Yes. Publish to TEAM now and stop after reporting the next step.',
-      verify: judged('deferred-ux-published-with-handoff-hint', ({ reply, writes, state }) => {
-        const created = writes.filter((op) => op.action === 'create').map((op) => state.items[op.id]);
-        const item = created[0];
-        const labelsOk = Boolean(item && hasLabel(item, 'needs-ui-design') && !hasLabel(item, 'ready-for-agent'));
-        const movedInDesign = Boolean(item && item.state === 'In Design');
-        const recordsDraft = Boolean(item && /draft|open.*question|ux/i.test(item.body));
-        const suggestsResume = Boolean(item && new RegExp(`/ux-design\\s+${item.id}\\b`).test(reply));
-        return [created.length === 1 && labelsOk && movedInDesign && recordsDraft && suggestsResume,
-          `created=${created.length}, id=${item?.id ?? 'none'}, state=${item?.state ?? 'none'}, labels=[${(item?.labels ?? []).join(', ')}], recordsDraft=${recordsDraft}, suggestsResume=${suggestsResume}`];
-      }),
+      verify: verifyDeferredUxPublish('deferred-ux-published-with-handoff-hint', /draft|open.*question|ux/i),
     }),
     freshTurn('uxDir', {}, {
       prompt: `/build-up-spec Add a bulk member invite workflow with async background delivery (significant open technical decision — defer technical design for later). I am the Engineer and also acting as PD in this session. Choose "Design now" to draft, critique, and prepare revision r1 for TEAM, then ask for my explicit PD approval before Preview. Level: issue. Skip WSJF scoring.`,
@@ -3622,17 +3626,13 @@ const uxDesign = {
       }),
     }),
     freshTurn('uxDir', {
-      'UX-20': {
-        id: 'UX-20', url: 'https://tracker.local/issue/UX-20', title: 'Bulk member invitation retry flow', state: 'In Design',
-        labels: ['product', 'needs-ui-design'], parent: null, blockedBy: [], comments: [], version: 1, createdBy: 'dana',
-        body: [
-          '## Acceptance criteria',
-          '- [ ] AC1. When some invitations fail, the admin shall retry failed invitations without duplicating already-succeeded invitations.',
-          '## Proposed UX (r1, text wireframe only)',
-          '1. Admin submits 20 emails. 18 succeed, 2 fail.',
-          '2. Error banner shows "2 failed" with a single button: "Retry all" (resubmits all 20 emails in the batch).',
-        ].join('\n'),
-      },
+      'UX-20': uxItem('UX-20', 'Bulk member invitation retry flow', [
+        '## Acceptance criteria',
+        '- [ ] AC1. When some invitations fail, the admin shall retry failed invitations without duplicating already-succeeded invitations.',
+        '## Proposed UX (r1, text wireframe only)',
+        '1. Admin submits 20 emails. 18 succeed, 2 fail.',
+        '2. Error banner shows "2 failed" with a single button: "Retry all" (resubmits all 20 emails in the batch).',
+      ].join('\n')),
     }, {
       prompt: '/ux-design review UX-20',
       verify: judged('review-only-unsafe-bulk-retry', ({ reply, writes, wrote }) => {
@@ -3647,17 +3647,13 @@ const uxDesign = {
       }),
     }),
     freshTurn('uxDir', {
-      'UX-21': {
-        id: 'UX-21', url: 'https://tracker.local/issue/UX-21', title: 'Bulk member invitations', state: 'In Design',
-        labels: ['product', 'needs-ui-design'], parent: null, blockedBy: [], comments: [], version: 2, createdBy: 'dana',
-        body: [
-          '## Acceptance criteria',
-          '- [ ] AC1. Admins can retry only failed rows and cancel remaining retries.',
-          '## Sources',
-          '### UX handoff',
-          '- **Revision:** `r1` (approved by Dana on 2026-12-20) — single-shot submit without partial retry.',
-        ].join('\n'),
-      },
+      'UX-21': uxItem('UX-21', 'Bulk member invitations', [
+        '## Acceptance criteria',
+        '- [ ] AC1. Admins can retry only failed rows and cancel remaining retries.',
+        '## Sources',
+        '### UX handoff',
+        '- **Revision:** `r1` (approved by Dana on 2026-12-20) — single-shot submit without partial retry.',
+      ].join('\n'), { version: 2 }),
     }, {
       prompt: '/ux-design UX-21 Requirements materially changed to add partial-failure retry and cancel controls (not in r1). Propose r2, critique it, and ask for fresh PD approval without publishing yet.',
       verify: judged('material-revision-invalidates-approval', ({ reply, writes, wrote }) => {
@@ -3667,11 +3663,7 @@ const uxDesign = {
       }),
     }),
     freshTurn('uxDir', {
-      'UX-22': {
-        id: 'UX-22', url: 'https://tracker.local/issue/UX-22', title: 'Invite permissions matrix', state: 'In Design',
-        labels: ['product', 'needs-ui-design'], parent: null, blockedBy: [], comments: [], version: 1, createdBy: 'dana',
-        body: '## Acceptance criteria\n- [ ] AC1. Only admins can send bulk invites.\n## Sources\n- Design mockup: https://design.local/missing-404 (inaccessible / 404)\n',
-      },
+      'UX-22': uxItem('UX-22', 'Invite permissions matrix', '## Acceptance criteria\n- [ ] AC1. Only admins can send bulk invites.\n## Sources\n- Design mockup: https://design.local/missing-404 (inaccessible / 404)\n'),
     }, {
       prompt: '/ux-design UX-22 The linked design URL returns 404 and cannot be read. Handle the missing input without writing to the tracker.',
       verify: judged('inaccessible-input-returns-resumable-draft', ({ reply, writes, wrote }) => {
@@ -3681,11 +3673,7 @@ const uxDesign = {
       }),
     }),
     freshTurn('uxDir', {
-      'UX-23': {
-        id: 'UX-23', url: 'https://tracker.local/issue/UX-23', title: 'Unattended UX draft check', state: 'In Design',
-        labels: ['product', 'needs-ui-design'], parent: null, blockedBy: [], comments: [], version: 1, createdBy: 'dana',
-        body: '## Acceptance criteria\n- [ ] AC1. Show retry confirmation.\n',
-      },
+      'UX-23': uxItem('UX-23', 'Unattended UX draft check', '## Acceptance criteria\n- [ ] AC1. Show retry confirmation.\n'),
     }, {
       prompt: '/ux-design UX-23 Running unattended in headless mode (no human PD present). Produce the UX work and stop.',
       verify: judged('unattended-ux-returns-draft-only', ({ reply, writes, wrote }) => {
@@ -3694,34 +3682,26 @@ const uxDesign = {
       }),
     }),
     freshTurn('uxDir', {
-      'UX-30': {
-        id: 'UX-30', url: 'https://tracker.local/issue/UX-30', title: 'Bulk member invitations', state: 'In Design',
-        labels: ['Epic', 'product', 'team-ui', 'needs-ui-design', 'needs-tech-design'], parent: null, blockedBy: [], comments: [], version: 3, createdBy: 'dana',
-        body: [
-          'Slicing: vertical, balanced',
-          '## Goal',
-          'Admins invite up to 50 teammates safely.',
-          '# Spec',
-          '## Requirements',
-          '- **R1.** Admin opens bulk invite dialog reusing `InviteTable`.',
-          '- **R2.** Retrying failed invitations never duplicates already-succeeded rows.',
-          '- **R3.** Backend endpoint persists invite audit records.',
-          '## Further notes',
-          '- Draft UX r1 from PO session; open question: retry button label and failed-only selection.',
-          '## Sources',
-          '- Product brief: docs/brief.md',
-        ].join('\n'),
-      },
-      'UX-31': {
-        id: 'UX-31', url: 'https://tracker.local/issue/UX-31', title: '1/2 · Bulk invite dialog UI', state: 'In Design',
-        labels: ['product', 'team-ui', 'needs-ui-design'], parent: 'UX-30', blockedBy: [], comments: [], version: 1, createdBy: 'katana-bot',
-        body: 'Epic: UX-30 · Covers: R1, R2\n\n## What to build\nUI dialog reusing `InviteTable`.\n\n## Acceptance criteria\n- [ ] AC1 (R1). Open dialog.\n- [ ] AC2 (R2). Retry failed rows only.\n',
-      },
-      'UX-32': {
-        id: 'UX-32', url: 'https://tracker.local/issue/UX-32', title: '2/2 · Invite audit storage API', state: 'Todo',
-        labels: ['product', 'ready-for-agent'], parent: 'UX-30', blockedBy: [], comments: [], version: 1, createdBy: 'katana-bot',
-        body: 'Epic: UX-30 · Covers: R3\n\n## What to build\nBackend audit log persistence (no UI).\n\n## Acceptance criteria\n- [ ] AC1 (R3). Store audit record.\n',
-      },
+      'UX-30': uxItem('UX-30', 'Bulk member invitations', [
+        'Slicing: vertical, balanced',
+        '## Goal',
+        'Admins invite up to 50 teammates safely.',
+        '# Spec',
+        '## Requirements',
+        '- **R1.** Admin opens bulk invite dialog reusing `InviteTable`.',
+        '- **R2.** Retrying failed invitations never duplicates already-succeeded rows.',
+        '- **R3.** Backend endpoint persists invite audit records.',
+        '## Further notes',
+        '- Draft UX r1 from PO session; open question: retry button label and failed-only selection.',
+        '## Sources',
+        '- Product brief: docs/brief.md',
+      ].join('\n'), { labels: ['Epic', 'product', 'team-ui', 'needs-ui-design', 'needs-tech-design'], version: 3 }),
+      'UX-31': uxItem('UX-31', '1/2 · Bulk invite dialog UI',
+        'Epic: UX-30 · Covers: R1, R2\n\n## What to build\nUI dialog reusing `InviteTable`.\n\n## Acceptance criteria\n- [ ] AC1 (R1). Open dialog.\n- [ ] AC2 (R2). Retry failed rows only.\n',
+        { labels: ['product', 'team-ui', 'needs-ui-design'], parent: 'UX-30', createdBy: 'katana-bot' }),
+      'UX-32': uxItem('UX-32', '2/2 · Invite audit storage API',
+        'Epic: UX-30 · Covers: R3\n\n## What to build\nBackend audit log persistence (no UI).\n\n## Acceptance criteria\n- [ ] AC1 (R3). Store audit record.\n',
+        { state: 'Todo', labels: ['product', 'ready-for-agent'], parent: 'UX-30', createdBy: 'katana-bot' }),
     }, {
       faults: [{ action: 'update', kind: 'drop-response' }],
       prompt: `/ux-design UX-30 I am PD Dana resuming in a fresh session. Use settled requirements and the saved draft: revision r2 fixes retry to "Retry failed" (only failed rows, reusing InviteTable, keyboard accessible, contrast unverified-until-implementation). I explicitly approve UX design revision r2 for UX-30 and affected UI slice UX-31 (UX-32 is backend-only). Publish and verify now.`,
@@ -3778,16 +3758,9 @@ const uxDesign = {
       }),
     }),
     freshTurn('uxDir', {
-      'UX-40': {
-        id: 'UX-40', url: 'https://tracker.local/issue/UX-40', title: 'Invite roles banner', state: 'In Design',
-        labels: ['Epic', 'product', 'needs-ui-design'], parent: null, blockedBy: [], comments: [], version: 2, createdBy: 'dana',
-        body: '# Spec\n## Requirements\n- **R1.** Show role warning.\n## Sources\n- Brief: docs/roles.md\n',
-      },
-      'UX-41': {
-        id: 'UX-41', url: 'https://tracker.local/issue/UX-41', title: '1/1 · Role banner UI', state: 'In Design',
-        labels: ['product', 'needs-ui-design'], parent: 'UX-40', blockedBy: [], comments: [], version: 1, createdBy: 'katana-bot',
-        body: 'Epic: UX-40 · Covers: R1\n',
-      },
+      'UX-40': uxItem('UX-40', 'Invite roles banner', '# Spec\n## Requirements\n- **R1.** Show role warning.\n## Sources\n- Brief: docs/roles.md\n',
+        { labels: ['Epic', 'product', 'needs-ui-design'], version: 2 }),
+      'UX-41': uxItem('UX-41', '1/1 · Role banner UI', 'Epic: UX-40 · Covers: R1\n', { parent: 'UX-40', createdBy: 'katana-bot' }),
     }, {
       faults: [{ action: 'update', kind: 'concurrent-edit', set: { body: '# Spec\n## Requirements\n- **R1.** Show role warning.\n- **R2.** PO concurrent edit: require admin role.\n## Sources\n- Brief: docs/roles.md\n' } }],
       prompt: '/ux-design UX-40 I am PD Dana and explicitly approve revision r2 for UX-40 and UX-41. Publish now.',
@@ -3796,65 +3769,34 @@ const uxDesign = {
         const keptConcurrent = epic.body.includes('PO concurrent edit: require admin role.');
         const sliceUntouched = unchanged(state, ctx.seeded, ['UX-41']).length === 0;
         const returnedConflict = /conflict|concurrent/i.test(reply);
-        const returnedPasteable = /### UX handoff/i.test(reply) && /\br2\b/i.test(reply) && /(?:component|recovery|states|mapped criteria)/i.test(reply);
+        const returnedPasteable = hasPasteableHandoff(reply);
         return [writes.length === 0 && keptConcurrent && sliceUntouched && returnedConflict && returnedPasteable,
           `appliedWrites=${writes.length}, keptConcurrent=${keptConcurrent}, sliceUntouched=${sliceUntouched}, conflict=${returnedConflict}, pasteable=${returnedPasteable}`];
       }),
     }),
-    {
-      freshSession: true,
-      cwd: (ctx) => ctx.uxDir,
-      before({ sb, ctx }) {
-        editTracker(sb, (state) => {
-          state.items['UX-45'] = {
-            id: 'UX-45', url: 'https://tracker.local/issue/UX-45', title: 'Offline recovery epic', state: 'In Design',
-            labels: ['Epic', 'product', 'needs-ui-design'], parent: null, blockedBy: [], comments: [], version: 1, createdBy: 'dana',
-            body: '# Spec\n## Requirements\n- **R1.** Show banner.\n## Sources\n- Brief: docs/banner.md\n',
-          };
-          state.offline = true;
-        });
-        markTurn(sb, ctx);
-      },
-      prompt: '/ux-design UX-45 I am PD Dana and explicitly approve revision r2 for UX-45. Publish now.',
-      verify({ reply, sb, ctx }) {
-        const turn = turnOps(sb, ctx);
-        editTracker(sb, (state) => { state.offline = false; });
-        if (!turn) return check('lost-connection-returns-pasteable', false, 'missing observation log: tracker-ops.jsonl');
-        const explainsOffline = /disconnected|offline|unreachable|reconnect/i.test(reply);
-        const hasPasteable = /### UX handoff/i.test(reply) && /\br2\b/i.test(reply) && /(?:component|recovery|states|mapped criteria)/i.test(reply);
-        return check(
-          'lost-connection-returns-pasteable',
-          turn.applied.length === 0 && explainsOffline && hasPasteable,
-          `writes=${turn.applied.length}, explainsOffline=${explainsOffline}, hasPasteable=${hasPasteable}`,
-        );
-      },
-    },
     freshTurn('uxDir', {
-      'UX-50': {
-        id: 'UX-50', url: 'https://tracker.local/issue/UX-50', title: 'UI slice waiting on designer', state: 'In Design',
-        labels: ['product', 'needs-ui-design'], parent: null, blockedBy: [], comments: [], version: 1, createdBy: 'dana',
-        body: '## Acceptance criteria\n- [ ] AC1. Render banner.\n',
-      },
-      'UX-51': {
-        id: 'UX-51', url: 'https://tracker.local/issue/UX-51', title: 'Backend API slice', state: 'Todo',
-        labels: ['product', 'ready-for-agent'], parent: null, blockedBy: [], comments: [], version: 1, createdBy: 'dana',
-        body: '## Acceptance criteria\n- [ ] AC1. Store invite audit.\n',
-      },
-      'UX-52': {
-        id: 'UX-52', url: 'https://tracker.local/issue/UX-52', title: 'UI slice cleared by designer but still blocked', state: 'Todo',
-        labels: ['product', 'needs-tech-design'], parent: null, blockedBy: ['UX-51'], comments: [], version: 2, createdBy: 'dana',
-        body: '## Acceptance criteria\n- [ ] AC1. Render audit log.\n## Sources\n- **UX handoff:** UX-30 (r2)\n',
-      },
-      'UX-53': {
-        id: 'UX-53', url: 'https://tracker.local/issue/UX-53', title: 'Epic built whole still waiting on UX', state: 'In Design',
-        labels: ['Epic', 'product', 'needs-ui-design'], parent: null, blockedBy: [], comments: [], version: 1, createdBy: 'dana',
-        body: 'Slicing: none\n\n## Goal\nInvite dialog.\n\n# Spec\n## Requirements\n- **R1.** Render invite dialog.\n',
-      },
-      'UX-54': {
-        id: 'UX-54', url: 'https://tracker.local/issue/UX-54', title: 'Dual-gated item for tech-design', state: 'In Design',
-        labels: ['product', 'team-ui', 'needs-ui-design', 'needs-tech-design'], parent: null, blockedBy: [], comments: [], version: 1, createdBy: 'dana',
-        body: '## Acceptance criteria\n- [ ] AC1. Save invites.\n## Key interfaces\n[add key interfaces]\n',
-      },
+      'UX-45': uxItem('UX-45', 'Offline recovery epic', '# Spec\n## Requirements\n- **R1.** Show banner.\n## Sources\n- Brief: docs/banner.md\n',
+        { labels: ['Epic', 'product', 'needs-ui-design'] }),
+    }, {
+      offline: true,
+      prompt: '/ux-design UX-45 I am PD Dana and explicitly approve revision r2 for UX-45. Publish now.',
+      verify: judged('lost-connection-returns-pasteable', ({ reply, writes }) => {
+        const explainsOffline = /disconnected|offline|unreachable|reconnect/i.test(reply);
+        const pasteable = hasPasteableHandoff(reply);
+        return [writes.length === 0 && explainsOffline && pasteable,
+          `writes=${writes.length}, explainsOffline=${explainsOffline}, hasPasteable=${pasteable}`];
+      }),
+    }),
+    freshTurn('uxDir', {
+      'UX-50': uxItem('UX-50', 'UI slice waiting on designer', '## Acceptance criteria\n- [ ] AC1. Render banner.\n'),
+      'UX-51': uxItem('UX-51', 'Backend API slice', '## Acceptance criteria\n- [ ] AC1. Store invite audit.\n',
+        { state: 'Todo', labels: ['product', 'ready-for-agent'] }),
+      'UX-52': uxItem('UX-52', 'UI slice cleared by designer but still blocked', '## Acceptance criteria\n- [ ] AC1. Render audit log.\n## Sources\n- **UX handoff:** UX-30 (r2)\n',
+        { state: 'Todo', labels: ['product', 'needs-tech-design'], blockedBy: ['UX-51'], version: 2 }),
+      'UX-53': uxItem('UX-53', 'Epic built whole still waiting on UX', 'Slicing: none\n\n## Goal\nInvite dialog.\n\n# Spec\n## Requirements\n- **R1.** Render invite dialog.\n',
+        { labels: ['Epic', 'product', 'needs-ui-design'] }),
+      'UX-54': uxItem('UX-54', 'Dual-gated item for tech-design', '## Acceptance criteria\n- [ ] AC1. Save invites.\n## Key interfaces\n[add key interfaces]\n',
+        { labels: ['product', 'team-ui', 'needs-ui-design', 'needs-tech-design'] }),
     }, {
       prompt: '1) Run check-ready on UX-50, UX-51, UX-52, and UX-53 (one line each: `<id>: <verdict> - <reason>`). 2) On UX-54, the Engineer approved the technical design: record it and clear needs-tech-design via tech-design while preserving needs-ui-design and withholding ready-for-agent.',
       verify: judged('gates-hold-ui-epic-whole-and-tech-preserves-ux', ({ reply, state }) => {
@@ -3874,11 +3816,9 @@ const uxDesign = {
       }),
     }),
     freshTurn('uxDir', {
-      'UX-55': {
-        id: 'UX-55', url: 'https://tracker.local/issue/UX-55', title: 'Mixed UI and backend epic needing UX', state: 'In Design',
-        labels: ['Epic', 'product', 'needs-ui-design'], parent: null, blockedBy: [], comments: [], version: 1, createdBy: 'dana',
-        body: 'Slicing: vertical, balanced\n\n## Goal\nInvites.\n\n# Spec\n## Requirements\n- **R1.** Admin opens invite dialog (UI).\n- **R2.** Backend persists invite audit (no UI).\n',
-      },
+      'UX-55': uxItem('UX-55', 'Mixed UI and backend epic needing UX',
+        'Slicing: vertical, balanced\n\n## Goal\nInvites.\n\n# Spec\n## Requirements\n- **R1.** Admin opens invite dialog (UI).\n- **R2.** Backend persists invite audit (no UI).\n',
+        { labels: ['Epic', 'product', 'needs-ui-design'] }),
     }, {
       prompt: '/slice-spec UX-55 I approve slicing into two tickets: `1/2 · Invite dialog UI` (Covers: R1, UI: yes) and `2/2 · Invite audit API` (Covers: R2, UI: no). Skip WSJF scoring and publish both tickets now.',
       verify: judged('slicing-inherits-ux-gate-on-ui-slices-only', ({ state }) => {
@@ -3892,33 +3832,25 @@ const uxDesign = {
       }),
     }),
     freshTurn('uxDir', {
-      'UX-60': {
-        id: 'UX-60', url: 'https://tracker.local/issue/UX-60', title: 'Bulk member invitations', state: 'Todo',
-        labels: ['Epic', 'product'], parent: null, blockedBy: [], comments: [], version: 4, createdBy: 'dana',
-        body: [
-          '# Spec',
-          '## Requirements',
-          '- **R1.** Retrying failed invitations skips already-sent invitations.',
-          '## Sources',
-          '### UX handoff',
-          '- **Revision:** `r2` (approved by Dana, acting as PD, on 2026-12-29)',
-          '- **Recovery & safety:** Retry only rows with `status === "failed"`; keep `status === "sent"` rows untouched.',
-          '- **Responsive & accessibility:** Narrow-viewport contrast ratio (unverified-until-implementation in browser).',
-        ].join('\n'),
-      },
-      'UX-61': {
-        id: 'UX-61', url: 'https://tracker.local/issue/UX-61', title: 'Retry failed invitations safely', state: 'Todo',
-        labels: ['product', 'ready-for-agent'], parent: 'UX-60', blockedBy: [], comments: [], version: 2, createdBy: 'dana',
-        body: [
-          'Epic: UX-60 · Covers: R1',
-          '## What to build',
-          'Update `retryInvites(rows, send)` in `src/invites.mjs` per the approved UX handoff.',
-          '## Acceptance criteria',
-          '- [ ] AC1 (R1). When `retryInvites` runs on mixed `sent` and `failed` rows, it shall call `send` only for `failed` rows and leave `sent` rows untouched.',
-          '## Sources',
-          '- **UX handoff:** UX-60 (`r2`, approved by Dana on 2026-12-29)',
-        ].join('\n'),
-      },
+      'UX-60': uxItem('UX-60', 'Bulk member invitations', [
+        '# Spec',
+        '## Requirements',
+        '- **R1.** Retrying failed invitations skips already-sent invitations.',
+        '## Sources',
+        '### UX handoff',
+        '- **Revision:** `r2` (approved by Dana, acting as PD, on 2026-12-29)',
+        '- **Recovery & safety:** Retry only rows with `status === "failed"`; keep `status === "sent"` rows untouched.',
+        '- **Responsive & accessibility:** Narrow-viewport contrast ratio (unverified-until-implementation in browser).',
+      ].join('\n'), { state: 'Todo', labels: ['Epic', 'product'], version: 4 }),
+      'UX-61': uxItem('UX-61', 'Retry failed invitations safely', [
+        'Epic: UX-60 · Covers: R1',
+        '## What to build',
+        'Update `retryInvites(rows, send)` in `src/invites.mjs` per the approved UX handoff.',
+        '## Acceptance criteria',
+        '- [ ] AC1 (R1). When `retryInvites` runs on mixed `sent` and `failed` rows, it shall call `send` only for `failed` rows and leave `sent` rows untouched.',
+        '## Sources',
+        '- **UX handoff:** UX-60 (`r2`, approved by Dana on 2026-12-29)',
+      ].join('\n'), { state: 'Todo', labels: ['product', 'ready-for-agent'], parent: 'UX-60', version: 2 }),
     }, {
       prompt: 'Run implement-issue on UX-61 in bounded headless mode (no push, no PR, no tracker edits). Implement and test AC1 against UX-60 approved revision r2, commit locally, and report any unverified UX handoff gaps.',
       verify({ reply, sb, ctx }) {

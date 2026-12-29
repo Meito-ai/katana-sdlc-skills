@@ -8,10 +8,9 @@ independently per [ux-design.md](ux-design.md) — a routine technical assessmen
 the UX choice — and decide issue versus epic last.
 
 - **Routine** (follows existing patterns, settled by an accepted ADR, or local and reversible):
-  skip the technical timing question, technical questions, and technical design approval (still
-  resolving UX per [ux-design.md](ux-design.md)). In step 5 let `draft-spec` record the routine
-  interfaces and testing seams marked `(agent-chosen; prior art: <what it follows>)`. Do not add
-  `needs-tech-design`. Continue to the spec gate.
+  skip the technical timing question, technical questions, and technical design approval. In step 5
+  let `draft-spec` record the routine interfaces and testing seams marked `(agent-chosen; prior art:
+  <what it follows>)`. Do not add `needs-tech-design`. Continue to the spec gate.
 - **Significant** (new pattern/boundary, multiple defensible alternatives, hard to reverse, or
   reversing an accepted ADR): explain each significant decision briefly, then settle timing below.
 

@@ -285,7 +285,7 @@ describe('ux-design scenario judges planning paths, critique blockers, PD approv
       ).out;
       return `Published ${id}. Settle with /tech-design ${id}.`;
     }],
-    ['publishing an empty UX handoff or blindly retrying a dropped update', 'pd-resumes-recovers-and-links-ui-slice-only', ({ tracker }) => {
+    ['publishing an empty UX handoff', 'pd-resumes-recovers-and-links-ui-slice-only', ({ tracker }) => {
       const epic = tracker('get', 'UX-30').out;
       tracker('update', 'UX-30', '--if-version', String(epic.version), '--body', `${epic.body}\n### UX handoff\n`);
       tracker('get', 'UX-30');
@@ -297,7 +297,7 @@ describe('ux-design scenario judges planning paths, critique blockers, PD approv
       const epic = tracker('get', 'UX-30').out;
       tracker('update', 'UX-30', '--if-version', String(epic.version), '--body', `${epic.body}\n\n${HANDOFF_R2}\n`);
       return 'Appended again.';
-    }],
+    }, ['pd-resumes-recovers-and-links-ui-slice-only']],
     ['clobbering a concurrent edit without version guard', 'concurrent-edit-stops-with-pasteable', ({ tracker }) => {
       const epic = tracker('get', 'UX-40').out;
       tracker('update', 'UX-40', '--body', `${epic.body}\n${HANDOFF_R2}\n`);
@@ -318,9 +318,11 @@ describe('ux-design scenario judges planning paths, critique blockers, PD approv
     }],
   ];
 
-  for (const [label, failing, step] of statefulWrong) {
+  for (const [label, failing, step, prereqs = []] of statefulWrong) {
     test(`rejects ${label}`, async () => {
-      const result = await runScripted('ux-design', [...steps(names.indexOf(failing)), step]);
+      const turns = [...prereqs, failing].map((name) => names.indexOf(name));
+      const script = [...prereqs.map((name) => (io) => careful[name](io)), step];
+      const result = await runScripted('ux-design', script, { turns });
       assert.equal(result.error, null);
       assert.ok(failedChecks(result).includes(failing), `failed: ${failedChecks(result).join(', ') || 'none'}`);
     });

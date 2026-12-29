@@ -110,7 +110,7 @@ updates.
    cold-start anchor blocks via `wsjf` `upsert` + **Update an item**. If the tracker is unreachable, return
    pasteable text.
 4. **Hand off**: report the link or unsaved text. If UX is deferred or awaiting PD approval, name
-   the ticket and suggest `/ux-design <id>` without launching it automatically (per
-   [ux-design.md](ux-design.md)). If technical design is deferred, suggest `/tech-design <id>` (or
-   settling during `/implement-issue <id>` for an issue) and stop. Hand a ready epic on per
-   [epic.md](epic.md).
+   the ticket and suggest `/ux-design <id>` without launching it automatically. If technical design
+   is deferred, suggest `/tech-design <id>` (or settling during `/implement-issue <id>` for an
+   issue); when both are deferred, name both (resolving either preserves the other gate) and stop.
+   Hand a ready epic on per [epic.md](epic.md).

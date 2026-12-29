@@ -62,12 +62,8 @@ Check for earlier UX work on the item (or passed in from `build-up-spec`):
   the design revision materially changed, verify and reuse it without redoing discovery. If either
   materially changed, earlier approval is void — continue from Step 3 (or Step 2 if a new flow is
   needed) for fresh critique and approval.
-- **Resuming a draft or deferred ticket**: reuse the settled requirements and retrieve any saved
-  draft, open UX questions, or prior findings on the item. Recheck the source revision and item
-  version for changes since the draft, and resume at the **first unresolved decision** rather than
-  re-asking settled questions.
-- **Missing or inaccessible input**: if a linked design, mockup, or screenshot cannot be read or
-  lacks evidence needed for critique, follow [recovery.md](recovery.md) instead of guessing.
+- **Resuming a draft, deferred ticket, or missing/inaccessible input**: follow
+  [recovery.md](recovery.md) instead of guessing or re-asking settled questions.
 
 ## 2. Propose or ingest the UX revision
 
@@ -85,10 +81,7 @@ Check for earlier UX work on the item (or passed in from `build-up-spec`):
 
 Run a **separate critique pass** per [critique.md](critique.md) using `design-critique` against the
 settled criteria and existing components (use an independent review subagent when available, or a
-distinct adversarial pass). Follow [critique.md](critique.md) for the five required finding fields,
-keeping unobservable behavior explicitly **unverified**, stopping with zero writes in review-only
-mode, withholding approval on blockers until revised (`r<n+1>`) and re-critiqued, and returning
-scope changes to spec review.
+distinct adversarial pass).
 
 ## 4. Draft handoff and obtain explicit PD approval
 
@@ -107,13 +100,14 @@ Approval rules:
   PD approval.
 - **Unapproved, delegated, or unattended runs**: when running unattended/headless, or when the
   active user is drafting for another PD who has not approved yet, do not approve or publish —
-  return the resumable draft (revision, flow/wireframe, critique status, open questions, and draft
-  handoff) only.
+  return the resumable draft only per [recovery.md](recovery.md).
 
 ## 5. Return or publish
 
-Follow [publication.md](publication.md) (and [recovery.md](recovery.md) on any uncertain write,
-conflict, or lost access): make zero tracker writes when called from `build-up-spec`; when
-standalone after explicit PD approval, write the approved handoff once in place under `## Sources`,
-verify before linking only affected (`UI: yes`) slices, preserve unrelated edits/labels/relations/state,
-and leave `needs-ui-design` removal to the designer.
+- **In-planning mode (`build-up-spec`):** make **zero tracker writes**. Return either the
+  PD-approved revision (`r<n>`, approver, date, source link, and `### UX handoff`) for
+  `build-up-spec`'s preview, or the resumable draft and pending status per [recovery.md](recovery.md)
+  so `build-up-spec` records `needs-ui-design` and suggests `/ux-design <id>`.
+- **Standalone mode (`/ux-design <id>`):** publish **only** after explicit PD approval for the
+  exact revision and destinations, following [handoff.md](handoff.md#standalone-publication) and
+  [recovery.md](recovery.md).

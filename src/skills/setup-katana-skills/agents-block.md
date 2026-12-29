@@ -83,7 +83,6 @@ Retire a branch only with `branch-shutdown`, run from the `{{default-branch}}` w
 [if bug-intake] Turn a bug report into an issue with `/bug-intake`.
 [if intake] Route any incoming request with `/intake`.
 [if build-up-spec or tech-design or ux-design or slice-spec] A feature that needs a UI design carries `needs-ui-design`: it stops implementation, not slicing. A designer attaches the approved design under `## Sources` and removes the label.
-[if ux-design] Critique UX proposals and publish designer-approved handoffs under `## Sources` with `/ux-design` (leaving `needs-ui-design` removal to the designer).
 [if knowledge base] Knowledge base: {{knowledge-base}}.
 [if backlog, and tracker lines in the block] Backlog: {{backlog}}.
 

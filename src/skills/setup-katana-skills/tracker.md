@@ -27,10 +27,12 @@ The adapters `issue-tracker` ships, in its directory:
 
 ## Step 2: questions
 
-- **Keep** (any tracker line exists): show current settings, flag any `States:` destination the
-  workflow lacks, and recommend keeping them when valid (preserving `States: none`; full-run `wsjf`
-  removal drafts in step 3). Declining opens [reconfigure.md](reconfigure.md). Either way, skip the
-  questions below except newly picked skills' questions and missing `Board:`.
+- **Keep** (any tracker line exists). Show the current settings, flag each `States:` destination the
+  workflow lacks, and recommend keeping them when none is flagged: keeping them preserves the
+  existing lines, `States: none` included (any full-run `wsjf` removal is drafted in step 3).
+  Declining takes the [reconfigure.md](reconfigure.md) actions instead. Either way, skip the
+  questions below except those of a skill newly picked in this run and `Board:` when `States:` maps
+  a destination without one.
 - **Tracker** (no `Tracker:` line exists or is inferred). List every tracker in the tracker table, and
   "other", leading with and recommending one a signal points to; with no signal, recommend none.
   - **GitLab**: ask the tier, and record `gitlab (premium)` (Premium or Ultimate) or `gitlab (free)`.
@@ -64,28 +66,44 @@ The adapters `issue-tracker` ships, in its directory:
   name every `unknown` or missing one and what a flow does without it.
 - **Verify** (a tracker chosen, not an inactive draft). Once `Board:` and `States:` are answered, and
   `Backlog:` when step 2 asks it, verify it by `verify.md` in `issue-tracker`'s directory.
-- **Tracker lines** (public or unknown visibility, not yet local): recommend a gitignored local
-  file (`CLAUDE.local.md`, or container `CLAUDE.md` in bare-clone layout) with
-  `Tracker lines: local, see <file>` in the committed block; user may keep them committed.
-- **WSJF scope** (`wsjf` picked, or installed in focused tracker mode): when `issue-tracker` is
-  active, propose a default target from **List targets**; leaving it unset falls back to the scored
-  item's target and drops the line. Setup adds no calibration step.
+- **Tracker lines** (the repo is public, or its visibility is unknown, and the lines are not local
+  yet). Recommend keeping the tracker lines
+  out of committed files, in a local file that agents load and git ignores: `CLAUDE.local.md`, or in a
+  bare-clone layout the container's
+  `CLAUDE.md`, outside every worktree. The committed block then names only where they live:
+  `Tracker lines: local, see <file>`. The user may keep them in the block instead.
+- **WSJF scope** (`wsjf` picked, or installed in focused tracker mode). When `issue-tracker` is
+  picked or installed, propose the default comparison scope from the tracker signals: a target in
+  the tracker (the adapter's **List targets**). The user may leave it unset; the skill then falls
+  back to the target of the item it scores, and the scope line is dropped. Setup adds no calibration
+  step.
 
 ## Step 3: draft
 
-Show the local tracker file (if local) and custom adapter (if "other"). When a full run omits or
-removes `wsjf`, drop `### WSJF` and setup-managed `WSJF scope:` (keeping existing ticket scores)
-and preview that removal.
+Show the local file and the tracker lines it holds when the tracker lines are local, and the host
+repo's tracker adapter when the tracker is "other". In a full run whose final skill selection
+removes or omits `wsjf`, drop `### WSJF` and any setup-managed `WSJF scope:` from the drafted
+committed block or local tracker file (leaving existing ticket scores untouched) and show that
+removal in the preview.
 
 ## Step 6: wire
 
-Write the approved local tracker file (same markers, approved tracker lines only) and add it to
-`.gitignore` if `git check-ignore <file>` fails (a bare-clone container's `CLAUDE.md` needs
-nothing). Write any confirmed custom adapter (drafts included). Done when no committed file holds
-local tracker lines and git ignores the local file.
+**Write the tracker lines' local file** as approved in step 3 (or Apply in focused mode): its own
+`## Katana skills` block, between the same markers, holding only the approved tracker lines under
+the subsections they sit in. Then check it with `git check-ignore <file>`; when git does not ignore
+it, add it to `.gitignore` (a bare-clone container's `CLAUDE.md` is outside every worktree and needs
+nothing).
+
+**Write the host repo's adapter** when the tracker is "other", at the confirmed path, drafts
+too.
+
+Step 6 is done for the tracker when no committed file holds a tracker line the user chose to keep local,
+and git ignores the local file.
 
 ## Step 7: report
 
-Report the tracker, verification status, tracker-lines location, and any missing labels (`Epic`,
-`needs-tech-design`, `needs-ui-design`, `needs-info`, `ready-for-agent`, `wontfix`, `product`,
-`tech`, `compliance`, `bug` via `label-map`) needed by chosen skills without creating them yet.
+The tracker, its verification report or the inactive draft, and where the tracker lines live.
+Then each of `Epic`, `needs-tech-design`, `needs-ui-design`, `needs-info`, `ready-for-agent`, `wontfix`
+and the type labels `product`, `tech`, `compliance` and `bug` that a chosen skill applies and the
+target's labels (the adapter's **Labels**) lack, under the name the repo's label map gives it. Only report them: each skill offers to create its own
+label when it first applies it.

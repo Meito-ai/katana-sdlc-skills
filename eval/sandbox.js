@@ -1562,8 +1562,8 @@ const AGENT_SKILLS_TARGETS = new Set([
 ]);
 
 const SANDBOX_TARGETS = [
-  { key: 'claude', relDir: '.claude/skills', fallbackDir: '.agents/skills', matches: (t) => t === 'claude' },
-  { key: 'agent-skills', relDir: '.agents/skills', fallbackDir: '.claude/skills', matches: (t) => AGENT_SKILLS_TARGETS.has(t) },
+  { relDir: '.claude/skills', fallbackDir: '.agents/skills', matches: (t) => t === 'claude' },
+  { relDir: '.agents/skills', fallbackDir: '.claude/skills', matches: (t) => AGENT_SKILLS_TARGETS.has(t) },
 ];
 
 const SAFE_NAME_RE = /^[A-Za-z0-9._-]+$/;
@@ -1734,7 +1734,6 @@ export function installSkills(
       }
     }
     for (const [name, src] of perTarget) {
-      if (!isSafeSkillName(name)) continue;
       const outDir = resolve(resolvedDest, name);
       if (!outDir.startsWith(resolvedDest + sep)) continue;
       cpSync(src, outDir, { recursive: true, dereference: true });

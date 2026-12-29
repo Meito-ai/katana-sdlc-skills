@@ -27,20 +27,13 @@ On resumption in a fresh session (`/ux-design <id>`):
 
 ## Uncertain writes, conflicts, and lost access
 
-Follow `issue-tracker` (**Safe writes** and [writes.md](../issue-tracker/writes.md)):
+Follow `issue-tracker` (**Safe writes** and [writes.md](../issue-tracker/writes.md)) with these
+UX-specific rules:
 
-- **`unknown` write (timeout or lost response):** read the target item back before any retry. If
-  the exact `r<n>` handoff (or slice pointer) is already present with unrelated content intact,
-  mark it `verified` and continue without writing again. If absent and the item version is
-  unchanged, retry once. Otherwise treat it as a conflict.
-- **`pending` write (proposal/approval queue):** report the proposal link and stop — do not retry
-  or start dependent slice links until it settles and reads back `verified`.
-- **Conflict (concurrent edit):** stop dependent writes, re-read the item, never overwrite the
-  concurrent edit, and return the verified links so far plus the pasteable unsaved handoff/pointer
-  and what changed concurrently so a person can reconcile or re-approve.
-- **Lost connection / unreachable tracker:** stop all further tracker calls immediately (never fall
-  back to an unconfigured client or HTTP call), explain what failed and how to reconnect, and
-  return:
-  1. Every already-**verified** item ID and link,
-  2. Any **`unknown`** item that must be checked after reconnecting, and
-  3. Complete **pasteable** unsaved handoff and affected slice pointer text so no UX work is lost.
+- **`unknown` write:** read the target item back and confirm whether the exact `r<n>` handoff (or
+  slice pointer) landed with unrelated content intact before retrying or starting dependent slice
+  links.
+- **`pending`, conflict, or lost access:** halt all dependent slice links, never overwrite a
+  concurrent edit, and return every already-**verified** ID/link, any **`unknown`** item to check,
+  what changed concurrently (on conflict), and complete **pasteable** unsaved `### UX handoff` and
+  affected slice pointer text so no UX work is lost.

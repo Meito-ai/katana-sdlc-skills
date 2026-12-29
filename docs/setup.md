@@ -113,24 +113,18 @@ an epic that is built whole.
 
 ### Optional UX critique and handoff (`/ux-design`)
 
-Selecting `ux-design` during `/setup-katana-skills` (requires APM 0.39.4+) installs target-scoped
-`impeccable` (`pbakaus/impeccable` `skill-v4.13.22` pinned at commit
-`0e1a11e3f501388468b5d9949534f95a45dbb554`, using `reference/shape.md` without implicit engine
-downloads; note that APM also exposes the standalone `impeccable` skill in the workspace) and the
-individual `design-critique` and `design-handoff` folders from `anthropics/knowledge-work-plugins`
-(without plugin connector actions). Setup flags incompatible upstream pins and explains how to
-recover without silently replacing user choices.
+Selecting `ux-design` during `/setup-katana-skills` requires APM 0.39.4+ (for per-dependency
+`targets:`). It installs target-scoped `impeccable` (using `reference/shape.md` without implicit
+engine downloads; APM also exposes standalone `impeccable` in the workspace) and the individual
+`design-critique` and `design-handoff` folders from `anthropics/knowledge-work-plugins` (without
+plugin connector actions). Setup flags incompatible upstream pins and explains recovery options
+without silently replacing user choices.
 
-- **During `/build-up-spec`**, Katana asks how to handle UX independently of technical design
-  (even when engineering work is routine): no UX needed, already approved, design now, or defer to
-  a PD (`needs-ui-design`, suggesting `/ux-design <id>` after publication). Teams without
-  `ux-design` retain the manual workflow.
-- **Standalone (`/ux-design <id>`) or review-only (`/ux-design review <issue or design>`)**, a PD
-  (or PO/Engineer acting as PD) critiques each revision in a separate pass, resolves blockers,
-  explicitly approves the exact revision and destinations, and publishes the handoff once under
-  `## Sources` (linking only affected UI slices and leaving `needs-ui-design` removal to the
-  designer). Once eligible, `/implement-issue` verifies affected UI behavior against the approved
-  revision and reports gaps.
+With `ux-design` installed, `/build-up-spec` offers four UX paths independently of technical design
+(no UX needed, already approved, design now, or defer to a PD); teams without it keep the manual
+UX workflow. Standalone `/ux-design <id>` and review-only `/ux-design review <issue or design>`
+publish designer-approved handoffs under `## Sources` (leaving `needs-ui-design` removal to the
+designer) for `/implement-issue` to verify against.
 
 ### Slice an epic or build it whole
 
