@@ -236,7 +236,8 @@ A full `/setup-katana-skills` run previews every change before writing:
 - **PR summary hook.** On GitHub, picking `implement-issue` or `open-pr` brings `visual-pr` and
   offers an optional post-push refresh reminder hook in `.claude/settings.json`.
 - **Worktrees.** Selecting `bare-clone-workflow` in a plain clone offers an explicit opt-in
-  conversion to a bare-clone layout.
+  conversion to a bare-clone layout. The original files stay in `.bare-conversion/` until the new
+  worktree is verified, so an interrupted conversion can be continued or rolled back from any session.
 
 Setup verifies `apm install --frozen` and leaves committing to you.
 

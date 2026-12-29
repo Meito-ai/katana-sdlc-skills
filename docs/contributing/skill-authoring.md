@@ -83,6 +83,9 @@ repos with no `package.json`). Rules:
 - **Node scripts in a skill are `.mjs` and dependency-free.** A `.js` file's module type comes from
   the nearest `package.json` — the consumer's, not ours — so an ESM `.js` breaks in a CommonJS repo.
   Repo tooling under `scripts/` stays `.js`.
+- **One portable script, never a shell pair.** Scripts run on Windows, macOS and Linux: parse git's
+  machine-readable output, and pass arguments without a shell
+  ([ADR 0005](../architecture/adr/0005-portable-skill-scripts.md)).
 - **Specs live in `test/<skill>/`, never in the skill directory**, or they ship to every consumer.
   `npm test` runs them and CI runs `npm test`.
 
@@ -94,11 +97,14 @@ repos with no `package.json`). Rules:
 | `check-merge/scripts/merged.mjs` | Read-only check that every required PR is merged into its intended base; prevents moving an issue on a partial, retargeted, reopened or unreadable PR set. |
 | `visual-pr/scripts/{cli,contract,description,hook}.mjs` | Deterministic marker replacement and SHA stamping; prevents clobbering human-authored PR descriptions outside the managed block and detects stale summaries after a push. |
 | `wsjf/scripts/wsjf.mjs` | Deterministic WSJF arithmetic, tie-breaking, and ranking; prevents arithmetic mistakes when ordering comparable backlog items. |
-| `bare-clone-workflow/scripts/bare-clone-init.sh` | Atomic bare-clone setup, refspec configuration, default worktree creation, and workspace registration; prevents malformed `.bare`/`.git` layouts. |
+| `bare-clone-workflow/scripts/bare-clone-init.mjs` | Bare-clone setup that continues after an interruption: refspec, default branch, first worktree and workspace file; prevents malformed `.bare`/`.git` layouts. |
+| `bare-clone-workflow/scripts/convert.mjs` | In-place conversion with a journal and a backup; prevents losing files git does not have when a move is refused, interrupted or undone. |
+| `branch-shutdown/scripts/gate.mjs` | Evidence that a branch's work survives; prevents a failed or empty check from counting as proof that deletion is safe. |
+| `bare-clone-workflow`, `branch-shutdown` (`scripts/worktree.mjs`) | Worktree removal bound to the list of files the user agreed to lose, and workspace registration; prevents unlisted losses, half-deleted folders and duplicate entries. |
 | `resolve-workspace`, `setup-factory-repo`, `clone-code-repos`, `setup-katana-skills` (`scripts/inventory.mjs`) | Mechanical Git worktree/remote/alias inspection across a team folder; prevents missed worktrees, broken `insteadOf` remote resolution, and wrong-repo targeting. |
 | `paas-pulumi-infra-setup/scripts/detect.mjs` | Deterministic Node.js/workspace package inspection for Pulumi scaffolding; prevents misreading monorepo workspaces or package managers. |
 
-## Why planning skills carry shared copies (`moves.md`, `restate.md`, `inventory.mjs`)
+## Why planning skills carry shared copies (`moves.md`, `restate.md`, `inventory.mjs`, `worktree.mjs`)
 
 Because APM installs each skill independently and a skill's `apm.yml` may never depend on another
 Katana skill, a few small shared files are intentionally copied across the skills that need them and
@@ -110,6 +116,8 @@ kept byte-identical by `test/skills/copies-and-licenses.spec.js`:
   when an input turns out to be a bug or feature of the other kind.
 - **`scripts/inventory.mjs`** (`setup-factory-repo`, `clone-code-repos`, `setup-katana-skills`,
   `resolve-workspace`): shared team-folder and `## Other Repos` scanner.
+- **`scripts/worktree.mjs`** (`bare-clone-workflow`, `branch-shutdown`): shared worktree removal and
+  registration, with the git helpers the scripts beside it import.
 - **`interview.md`** (`setup-factory-repo`, `clone-code-repos`, `setup-katana-skills`,
   `build-up-spec`, `bug-intake`, `tech-design`): shared structured interview guide adapted from
   `grilling` (see [apm.md](apm.md#why-six-skills-carry-a-copy-of-interviewmd)).
