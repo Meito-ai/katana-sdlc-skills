@@ -53,8 +53,8 @@ export function git(cwd, args, { allow = [], show = false } = {}) {
   return { status: result.status, out: result.stdout };
 }
 
-/** `text` as one literal shell argument, since a repository chooses its branch names. Doubled quotes are right in PowerShell and harmless in Bash. */
-export const quoted = (text) => `'${process.platform === 'win32' ? text.replace(/['\u2018-\u201b]/g, '$&$&') : text.replaceAll("'", "'\\''")}'`;
+/** `text` as one literal shell argument, since a repository chooses its branch names. Each form is exact in the system's own shell and harmless in the other. */
+export const quoted = (text) => `'${text.replace(/['\u2018-\u201b]/g, process.platform === 'win32' ? '$&$&' : `'"$&"'`)}'`;
 
 /** The path as the filesystem spells it: links, letter case and Windows short names resolved. */
 export function real(path) {
@@ -268,7 +268,7 @@ function submodules(path, prefix = '') {
 }
 
 /** Path, size and time of everything at `path`, and the checkouts found inside it. */
-function survey(path, marks, checkouts) {
+export function survey(path, marks, checkouts) {
   const stat = lstatSync(path, { throwIfNoEntry: false });
   if (!stat) return;
   marks.push(`${path} ${stat.size} ${stat.mtimeMs}`);

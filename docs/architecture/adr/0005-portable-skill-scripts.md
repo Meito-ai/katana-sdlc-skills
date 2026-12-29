@@ -21,7 +21,8 @@ a conversion cut short left its only backup in a temporary folder that only that
 - An operation that spans several steps can be continued by another session. It reads the disk first,
   repeats nothing that is done, and stops at files it did not write. A conversion keeps its journal,
   its backup and a copy of its script inside the repository's folder until `finish`. Backup and
-  worktree are then on one volume, so moving files is a rename.
+  worktree are then on one volume, so moving files is a rename. The journal also records which folder on
+  disk it was written for, because a repository can ship a folder of that name but cannot know that.
 
 ## Alternatives
 

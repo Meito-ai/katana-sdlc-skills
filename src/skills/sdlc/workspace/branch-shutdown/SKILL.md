@@ -37,7 +37,8 @@ Judge every named branch before deleting anything:
 node "<skill-dir>/scripts/gate.mjs" check '<branch>'... [--default '<branch>']
 ```
 
-Keep branch names in single quotes, here and below: a shell runs a `$(…)` inside one.
+Keep branch names and paths in single quotes, here and below: a shell runs a `$(…)` inside a name somebody
+else chose. Inside them, write a `'` as `'\''` in Bash and Zsh. In PowerShell double it, and also `‘` and `’`.
 
 The script fetches, then prints JSON with one verdict per branch: its `evidence`, the `tip` it judged, the
 `local` and `remote` commits, `worktree` and pull requests. When it stops with an error there is no
@@ -62,7 +63,7 @@ Per passing branch, in order (plain clones skip 3a and 3b per [plain-clones.md](
 
 - **3a. Preview losses & confirm**: from the default-branch worktree, with the `worktree` path from the gate:
   ```bash
-  node "<skill-dir>/scripts/worktree.mjs" remove "<worktree>"
+  node "<skill-dir>/scripts/worktree.mjs" remove '<worktree>'
   ```
   When files would be lost it removes nothing and lists them with a code. Show the user the list, remind
   them to copy anything needed, and ask.
@@ -78,7 +79,7 @@ Per passing branch, in order (plain clones skip 3a and 3b per [plain-clones.md](
   `<remote>` is the commit the gate judged, so the push is refused if somebody added work since: gate
   again. `remote ref does not exist` means it is already gone.
 - **3e. Update default branch** (once at end): `git fetch origin --prune`, then
-  `git merge --ff-only origin/<default-branch>`.
+  `git merge --ff-only 'origin/<default-branch>'`.
 
 ## Step 4: Verify
 

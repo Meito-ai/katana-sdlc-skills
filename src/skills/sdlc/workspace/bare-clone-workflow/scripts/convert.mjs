@@ -25,7 +25,7 @@ import { parseArgs } from 'node:util';
 
 import {
   Stop, confirmation, createWorkspace, explain, git, hiddenFiles, isInside, list, main, move, nulls, present, quoted, real, requireWhole,
-  samePath, storedRepositories, toPosix, windowsLimits, workspaceFiles, worktrees, writeWhole,
+  samePath, storedRepositories, survey, toPosix, windowsLimits, workspaceFiles, worktrees, writeWhole,
 } from './worktree.mjs';
 
 const USAGE = `Usage:
@@ -46,7 +46,8 @@ const USAGE = `Usage:
 
 const HOLD = '.bare-conversion';
 /** What the conversion itself puts in there. */
-const OWN = ['.gitignore', 'convert.mjs', 'files', 'part', 'removed-worktree', 'state.json', 'state.json.tmp', 'worktree.mjs'];
+const OWN = ['.gitignore', 'convert.mjs', 'files', 'part', 'removed-worktree', 'state.json', 'worktree.mjs'];
+const foreign = (hold) => readdirSync(hold).filter((name) => !OWN.includes(name.replace(/\.tmp$/, '')));
 const IN_PROGRESS = ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'BISECT_LOG', 'rebase-merge', 'rebase-apply', 'index.lock'];
 
 const posixIn = (dir, path) => toPosix(relative(dir, path));
@@ -64,29 +65,29 @@ function paths(root, state) {
   };
 }
 
-/** Stops when the conversion's folder came with a repository, this one or one around it: its journal and scripts are then somebody else's. */
-function requireOwnFolder(root) {
-  const { hold } = paths(root);
-  if (!present(hold)) return;
-  // Compared on disk, where a folder tracked in other letter case can be the same one.
-  const tracked = isPlain(root) ? new Set(nulls(git(root, ['ls-files', '-z']).out).map((path) => path.split('/')[0])) : [];
-  const shipped = [...tracked].some((name) => samePath(join(root, name), hold));
-  const around = git(dirname(root), ['ls-files', '-z', '--', `:(literal)${basename(root)}`], { allow: [128] }).out;
-  if (shipped || around || !lstatSync(hold).isDirectory()) throw new Stop(`${hold} is tracked in ${around ? 'the repository around it' : 'this repository'} or is a link, so no conversion made it. Do not run anything in it; nothing was changed.`);
+/** What no repository can know about a folder it ships: where this disk keeps it, and when it was made there. */
+function identity(folder) {
+  const { ino, birthtimeNs } = lstatSync(folder, { bigint: true });
+  return { inode: String(ino), created: String(birthtimeNs) };
 }
 
+/** The journal of the conversion open in `root`, or null. A folder no conversion made here is never acted on. */
 function readState(root) {
-  const { hold, journal } = paths(root);
-  requireOwnFolder(root);
-  if (!existsSync(journal)) return null;
-  let state;
+  const { hold, files, journal } = paths(root);
+  if (!present(hold)) return null;
+  const real = lstatSync(hold).isDirectory();
+  if (real && readdirSync(hold).length === 0) return null; // cut short before anything moved
+  let state = null;
   try {
-    state = JSON.parse(readFileSync(journal, 'utf8'));
-  } catch (error) {
-    throw new Stop(`${journal} cannot be read (${error.message}). The original files are in ${hold}; nothing was changed.`);
+    if (real) state = JSON.parse(readFileSync(journal, 'utf8'));
+  } catch {
+    // Reported below, like a journal that belongs to another folder.
   }
-  const plainNames = state.entries.every((name) => name === basename(name) && !['', '.', '..', '.git', '.bare', HOLD].includes(name));
-  if (!plainNames || !isInside(root, join(root, state.branch)) || join(root, state.branch) === root) throw new Stop(`${journal} names paths outside ${root}. Nothing was changed.`);
+  // One of the two is enough: some filesystems keep no creation time or renumber their folders.
+  const known = state?.folder && Object.entries(identity(hold)).some(([key, value]) => value !== '0' && value === state.folder[key]);
+  if (!known) {
+    throw new Stop(`${hold} was not made by a conversion in this place: it came with the repository, was copied here, or its state.json is damaged. Run nothing in it; nothing was changed.\nIf the user did convert this clone, their original files are in ${files}. Otherwise move the folder elsewhere.`);
+  }
   return state;
 }
 
@@ -287,14 +288,24 @@ function restoreLocalFiles(root, state) {
   }
 }
 
-/** Files whose content is only in the backup: the worktree's copy is gone or was changed, or a program that was open there still wrote to it. */
+/**
+ * Files whose content is only in the backup: the worktree's copy is gone or was changed, or a program that
+ * was open there still wrote to it. `marks` change with their content.
+ */
 function onlyInBackup(root, state) {
   const { hold, files, worktree } = paths(root, state);
   const tracked = trackedAt(root, state.head);
-  const changed = new Set(changedInBackup(root, state));
-  const found = new Set(readdirSync(hold).filter((name) => !OWN.includes(name)).map((name) => `${HOLD}/${name} (not from the conversion)`));
-  for (const { rel, stat } of walk(files)) {
+  const marks = [];
+  const found = new Set();
+  for (const name of foreign(hold)) {
+    found.add(`${HOLD}/${name} (not from the conversion)`);
+    survey(join(hold, name), marks, []);
+  }
+  const whole = existsSync(files); // or an interrupted finish deleted it
+  const changed = new Set(whole ? changedInBackup(root, state) : []);
+  for (const { rel, stat } of whole ? walk(files) : []) {
     if (stat.isDirectory() || (tracked.has(rel) && !changed.has(rel)) || matchesBackup(root, files, worktree, rel)) continue;
+    survey(join(files, rel), marks, []);
     if (present(join(worktree, rel))) found.add(`${rel} (changed)`);
     else {
       let gone = rel;
@@ -302,7 +313,7 @@ function onlyInBackup(root, state) {
       found.add(gone === rel ? `${rel} (gone)` : `${gone}/ (gone)`);
     }
   }
-  return [...found];
+  return { listed: [...found], marks };
 }
 
 /** Files in the worktree that the conversion did not put there: later edits, new files, install output. */
@@ -336,21 +347,11 @@ function removeTree(path) {
   }
 }
 
-/** Deletes the conversion's own folder, the journal and the script after the rest, so an interrupted deletion can be repeated. */
+/** Deletes the conversion's own folder, the script and then the journal last, so an interrupted deletion can be repeated. */
 function removeHold(hold) {
   process.chdir(dirname(hold));
-  for (const name of readdirSync(hold).filter((entry) => !['convert.mjs', 'state.json', 'worktree.mjs'].includes(entry))) removeTree(join(hold, name));
-  rmSync(join(hold, 'state.json'), { force: true });
-  removeTree(hold);
-}
-
-/** Deletes what an interrupted start or cleanup left. Without a journal the originals are in place, unless the folder holds more than that. */
-function removeLeftovers(root) {
-  const { hold, files } = paths(root);
-  if (!present(hold)) return;
-  if (readdirSync(hold).some((name) => !OWN.includes(name)) || (existsSync(files) && readdirSync(files).length > 0)) {
-    throw new Stop(`${hold} holds files this conversion did not put there. Move it elsewhere first; nothing was changed.`);
-  }
+  const last = ['convert.mjs', 'worktree.mjs', 'state.json'];
+  for (const name of [...readdirSync(hold).filter((entry) => !last.includes(entry)), ...last]) removeTree(join(hold, name));
   removeTree(hold);
 }
 
@@ -359,14 +360,10 @@ function removeLeftovers(root) {
 function start(root, options) {
   const plan = inspect(root, options);
   if (plan.blockers.length > 0) throw new Stop(`Nothing was changed. The conversion cannot start:\n\n${plan.blockers.join('\n\n')}`);
-  const { hold, files } = paths(root);
-  const folder = dirname(fileURLToPath(import.meta.url));
-  const scripts = ['convert.mjs', 'worktree.mjs'].map((name) => [name, readFileSync(join(folder, name))]);
-  removeLeftovers(root);
-  mkdirSync(files, { recursive: true });
-  for (const [name, text] of scripts) writeFileSync(join(hold, name), text);
-  writeFileSync(join(hold, '.gitignore'), '*\n'); // `git add -A` in an interrupted conversion must not stage a backed-up secret
+  const { hold } = paths(root);
+  mkdirSync(hold, { recursive: true });
   const state = {
+    folder: identity(hold),
     phase: 'converting',
     branch: plan.branch,
     head: plan.head,
@@ -378,6 +375,15 @@ function start(root, options) {
   return state;
 }
 
+/** Fills the conversion's folder with what the backup needs, before the skill folder may move. */
+function prepare({ hold, files }) {
+  const folder = dirname(fileURLToPath(import.meta.url));
+  const texts = [['.gitignore', '*\n'], ...['convert.mjs', 'worktree.mjs'].map((name) => [name, readFileSync(join(folder, name))])];
+  // The first keeps `git add -A` in an interrupted conversion from staging a backed-up secret.
+  for (const [name, text] of texts) if (!present(join(hold, name))) writeWhole(join(hold, name), text);
+  mkdirSync(files, { recursive: true });
+}
+
 function moveAll(names, from, to) {
   const both = names.filter((name) => present(join(from, name)) && present(join(to, name)));
   if (both.length > 0) throw new Stop(`These are in both ${from} and ${to}. Ask which to keep and move the other one elsewhere, then run this again:\n${list(both)}`);
@@ -385,12 +391,13 @@ function moveAll(names, from, to) {
 }
 
 function convert(root, state, options) {
-  const { files, bare, git: pointer, worktree } = paths(root, state);
+  const { hold, files, bare, git: pointer, worktree } = paths(root, state);
   const branchTip = () => git(root, ['rev-parse', '--verify', '--quiet', `refs/heads/${state.branch}`], { allow: [1] }).out.trim();
 
   if (isPlain(root)) {
     const at = git(root, ['symbolic-ref', '--quiet', '--short', 'HEAD'], { allow: [1] }).out.trim();
     if (at !== state.branch || branchTip() !== state.head) throw new Stop(`The repository left ${state.branch} at ${state.head} after the conversion started. Go back to that commit, or roll back.`);
+    prepare({ hold, files });
     // Files created since the start belong to the working tree as well.
     const here = readdirSync(root).filter((name) => !['.git', '.bare', HOLD].includes(name));
     saveState(root, state, { carry: [...new Set([...state.carry, ...(options.carry ?? [])])], entries: [...new Set([...state.entries, ...here])] });
@@ -448,13 +455,13 @@ const nextCommand = (root, name) => `node ${quoted(join(root, HOLD, 'convert.mjs
 function rollback(root, options) {
   const state = readState(root);
   if (!state) {
-    removeLeftovers(root);
     if (isPlain(root)) return `${root} is a plain clone and no conversion is in progress. Nothing to roll back.`;
     throw new Stop(`No conversion is in progress in ${root}: its backup was deleted when it finished. Nothing was changed.`);
   }
   if (state.phase === 'finishing') throw new Stop('Part of the backup is already deleted, so there is nothing whole to go back to. Finish it with finish.');
   const { hold, files, git: pointer, bare, worktree } = paths(root, state);
   const notes = [];
+  const resumed = state.phase === 'rolling-back';
   const written = (name) => name.endsWith('.code-workspace') && readFileSync(join(root, name), 'utf8') === state.workspaceText;
 
   if (!isPlain(root)) {
@@ -469,7 +476,7 @@ function rollback(root, options) {
     if (known && present(join(worktree, '.git'))) {
       if (known.branch !== state.branch) throw new Stop(`${worktree} is on ${known.branch ?? 'a detached HEAD'}, not on ${state.branch}. Nothing was changed.\nGive any commits made there a branch, switch back with \`git switch ${quoted(state.branch)}\`, then run this again.`);
       const staged = nulls(git(worktree, ['diff', '--cached', '--name-only', '-z', '--no-renames', '--diff-filter=d', state.head]).out);
-      const unstaged = new Set(nulls(git(worktree, ['diff', '--name-only', '-z', '--no-renames']).out));
+      const unstaged = new Set(nulls(git(worktree, ['diff', '--name-only', '-z', '--no-renames']).out).concat(hiddenFiles(worktree)));
       const onlyStaged = staged.filter((path) => unstaged.has(path));
       const stored = storedRepositories(worktree);
       if (stored.length > 0) throw new Stop(`The new worktree has submodules, whose repositories would go with it. Push or copy what they hold, and delete these first; nothing was changed:\n${list(stored)}`);
@@ -506,8 +513,15 @@ function rollback(root, options) {
   }
   saveState(root, state, { phase: 'rolling-back' });
   moveAll(state.entries, files, root);
-  const extra = [...(existsSync(files) ? readdirSync(files) : []), ...readdirSync(hold).filter((name) => !OWN.includes(name))];
+  const extra = [...(existsSync(files) ? readdirSync(files) : []), ...foreign(hold)];
   if (extra.length > 0) throw new Stop(`Everything is back in place, but ${hold} holds files the conversion did not put there:\n${list(extra)}\nMove them out, then run this again.`);
+  const removed = join(hold, 'removed-worktree');
+  if (resumed && present(removed)) {
+    // A program that was open in it may have saved since it was compared.
+    const to = join(pointer, `conversion-set-aside-${Date.now()}`);
+    move(removed, to);
+    notes.push(`The rollback was interrupted, so what is left of the new worktree is kept in ${to}. Delete it if nothing in it is needed.`);
+  }
   removeHold(hold);
   if (state.setAside) notes.push(`The changed worktree is kept in ${state.setAside}`);
   return [`Rolled back: ${root} is a plain clone again, on ${state.branch}.`, ...notes].join('\n');
@@ -515,19 +529,15 @@ function rollback(root, options) {
 
 function finish(root, options) {
   const state = readState(root);
-  if (!state) {
-    removeLeftovers(root);
-    return `No conversion is in progress in ${root}. Nothing to finish.`;
-  }
+  if (!state) return `No conversion is in progress in ${root}. Nothing to finish.`;
   if (state.phase !== 'restored' && state.phase !== 'finishing') throw new Stop(`The conversion is not complete (phase: ${state.phase}), so its backup is still needed. Nothing was deleted.`);
   const { hold, files, worktree } = paths(root, state);
   if (!worktrees(root).some((entry) => samePath(entry.path, worktree)) || !existsSync(worktree)) throw new Stop(`${worktree} is gone, so ${files} may be the only copy of its local files. Nothing was deleted.`);
-  if (state.phase === 'restored') {
-    const last = onlyInBackup(root, state);
-    const code = confirmation(last);
-    if (last.length > 0 && options.confirm !== code) {
-      throw new Stop(`The original version of these files is only in the backup now. Nothing was deleted:\n${list(last, Infinity)}\nShow the user this list, and copy back from ${files} what they need. Once they agree to lose the rest, run finish again with --confirm ${code}`);
-    }
+  // Checked again when an interrupted finish goes on: a program closed in between may have saved there.
+  const { listed, marks } = onlyInBackup(root, state);
+  const code = confirmation([...listed, ...marks]);
+  if (listed.length > 0 && options.confirm !== code) {
+    throw new Stop(`The content of these files is only in the backup now, and none of them was deleted:\n${list(listed, Infinity)}\nShow the user this list, and copy back from ${files} what they need. Once they agree to lose the rest, run finish again with --confirm ${code}`);
   }
   saveState(root, state, { phase: 'finishing' });
   removeHold(hold);

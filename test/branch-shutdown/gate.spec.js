@@ -134,6 +134,10 @@ describe('gate.mjs check', () => {
     git(home, 'config', 'remote.origin.fetch', '+refs/heads/topic:refs/remotes/origin/topic');
     git(other, 'push', '-q', 'origin', 'topic:main');
     assert.match(check('topic').stderr, /origin\/main is at [0-9a-f]+ here and at [0-9a-f]+ on the remote/);
+
+    // And for a remote whose default is another branch by now.
+    git(join(root, 'remote.git'), 'symbolic-ref', 'HEAD', 'refs/heads/topic');
+    assert.match(check('topic').stderr, /default branch is now topic, not main/);
   });
 
   test('a name in other letter case is no branch, even where the disk would find one', (t) => {

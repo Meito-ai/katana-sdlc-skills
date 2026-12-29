@@ -7,27 +7,28 @@ generated artefacts, a slow install.
 `convert.mjs` moves the files and records each phase; you decide with the user when to start, what to
 carry over, and when the backup may go. While a conversion is open, `<repo-root>/.bare-conversion/`
 holds the original files (`files/`), the record, and a copy of the script. Any session can continue from
-there, without this conversation. Run the skill's own script while its folder is where it was, and the copy
-once it moved with the files. Before running the copy in a clone this session did not convert, check that
-`git -C "<repo-root>" ls-files ":(icase).bare-conver*"` prints nothing (a container answers that it has no
-work tree). Any path it prints came with the repository: run nothing in there.
+there, without this conversation.
+
+A repository can ship such a folder, with a script of its own. The skill's own script recognises that and
+stops, so start with it. If the skill moved with the files, run the copy only after the user confirms that
+they were converting this clone.
 
 ## 1. Check
 
 ```bash
-node "<skill-dir>/scripts/convert.mjs" status "<repo-root>"
+node "<skill-dir>/scripts/convert.mjs" status '<repo-root>'
 ```
 
 This changes nothing. Show the user `blockers` and `local`, the files git does not have, and settle every
 blocker first. Close editors, terminals and servers that use the repo: Windows refuses to move a folder
-in use. For a tracked change the user wants to keep uncommitted, pass `--carry <path>`, once per file.
+in use. For a tracked change the user wants to keep uncommitted, pass `--carry '<path>'`, once per file.
 
 ## 2. Convert
 
 After an explicit yes, from `<repo-root>`:
 
 ```bash
-node "<skill-dir>/scripts/convert.mjs" run "<repo-root>" [--carry <path>] [--no-workspace]
+node "<skill-dir>/scripts/convert.mjs" run '<repo-root>' [--carry '<path>'] [--no-workspace]
 ```
 
 The working tree becomes `<repo-root>/<default-branch>`, with every untracked, ignored and carried file
@@ -39,7 +40,7 @@ In the new worktree, run this repo's own install and test commands. Only when th
 agrees to delete the backup:
 
 ```bash
-node "<repo-root>/.bare-conversion/convert.mjs" finish "<repo-root>"
+node '<repo-root>/.bare-conversion/convert.mjs' finish '<repo-root>'
 ```
 
 If the worktree lost or changed any local original since, `finish` deletes nothing and lists them with a
@@ -62,7 +63,7 @@ a conversion is open: it can hold the only copy of the local files.
 Possible until `finish`:
 
 ```bash
-node "<repo-root>/.bare-conversion/convert.mjs" rollback "<repo-root>"
+node '<repo-root>/.bare-conversion/convert.mjs' rollback '<repo-root>'
 ```
 
 It restores the plain clone with its original files. It refuses while the new worktree holds anything the

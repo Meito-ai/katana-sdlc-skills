@@ -26,8 +26,11 @@ and agent sessions target a worktree directory, never the container.
 The commands here are plain `git` and `node`, the same in PowerShell 7, Bash and Zsh. The scripts need
 Node.js 20 or later and Git 2.31 or later, and never administrator rights. `<skill-dir>` is where this
 skill is deployed: `.claude/skills/bare-clone-workflow` for Claude Code, or
-`.agents/skills/bare-clone-workflow`, as an absolute path. Quote every path, and put
-branch names and remote URLs in single quotes: others choose them, and a shell runs a `$(…)` inside one.
+`.agents/skills/bare-clone-workflow`, as an absolute path.
+
+**Put every path, branch name and URL in single quotes**, as shown: a shell runs a `$(…)` inside a name
+that somebody else chose. Inside them, write a `'` as `'\''` in Bash and Zsh. In PowerShell double it, and
+also `‘` and `’`. Commands the scripts print are quoted already.
 
 **When a command stops**, its message says what is done, what is left and what to do next. Relay it, and
 settle what it asks before running the command again. Every script checks what is already there, so
@@ -48,7 +51,7 @@ apply to it. `git worktree list --porcelain` lists the worktrees, the bare entry
 ## Fresh clone
 
 ```bash
-node "<skill-dir>/scripts/bare-clone-init.mjs" [--no-workspace] '<repo-url>' "<container-dir>" ['<initial-branch>']
+node "<skill-dir>/scripts/bare-clone-init.mjs" [--no-workspace] '<repo-url>' '<container-dir>' ['<initial-branch>']
 ```
 
 The first worktree is on the requested branch, or else the remote's default. Pass `--no-workspace` when the
@@ -62,9 +65,9 @@ Pass the directory and the branch as separate arguments, so the branch name neve
 directory name.
 
 ```bash
-git -C "<container>" fetch origin
-git -C "<container>" worktree add "<dir>" -b '<branch>' '<start-point>'   # new branch
-git -C "<container>" worktree add "<dir>" '<branch>'                      # existing local or remote branch
+git -C '<container>' fetch origin
+git -C '<container>' worktree add '<dir>' -b '<branch>' '<start-point>'   # new branch
+git -C '<container>' worktree add '<dir>' '<branch>'                      # existing local or remote branch
 ```
 
 If the directory exists already, `git worktree list` says whether it is that worktree. Then register it in
@@ -76,7 +79,7 @@ follow-ups.
 From `<container>`:
 
 ```bash
-node "<skill-dir>/scripts/worktree.mjs" register "<dir>"
+node "<skill-dir>/scripts/worktree.mjs" register '<dir>'
 ```
 
 It adds `{ "name": "<dir>", "path": "<dir>" }` to the container's one `*.code-workspace` file, and does
@@ -100,7 +103,7 @@ checked out again.
 From `<container>`:
 
 ```bash
-node "<skill-dir>/scripts/worktree.mjs" remove "<dir>"
+node "<skill-dir>/scripts/worktree.mjs" remove '<dir>'
 ```
 
 It removes the worktree and its workspace entry. If uncommitted, untracked or ignored files would be lost,

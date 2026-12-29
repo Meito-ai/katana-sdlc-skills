@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync,
+  readlinkSync, rmSync, statSync, symlinkSync, writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
@@ -114,51 +117,44 @@ describe('convert.mjs run', () => {
     assert.ok(existsSync(join(root, 'README.md')));
   });
 
-  test('never acts on a conversion folder that came with the repository, or a journal naming paths outside it', (t) => {
+  test('never acts on, or writes through, a conversion folder that came with the repository', (t) => {
     const { root, git, write, commit, convert } = clone(t);
-    const journal = JSON.stringify({ phase: 'converting', branch: 'main', head: git(root, 'rev-parse', 'HEAD'), carry: [], entries: ['../victim'] });
-    write(root, { '../victim': 'x', '.bare-conversion/state.json': journal, '.bare-conversion/files/README.md': 'x' });
-    assert.match(convert(['run']).stderr, /names paths outside/);
-
-    commit(root, {}, 'ship the folder');
-    for (const command of ['status', 'run', 'rollback', 'finish']) assert.match(convert([command]).stderr, /is tracked in this repository/, command);
-    assert.ok(existsSync(join(root, '..', 'victim')));
-  });
-
-  test('never writes through links the repository ships, nor trusts its folder in other letter case', (t) => {
-    const { root, commit, convert } = clone(t);
     const victim = join(root, '..', 'victim');
     writeFileSync(victim, 'mine');
-    mkdirSync(join(root, '.Bare-Conversion'));
-    if (POSIX) symlinkSync('../../victim', join(root, '.Bare-Conversion', 'state.json.tmp'));
-    else writeFileSync(join(root, '.Bare-Conversion', 'state.json.tmp'), 'x');
-    commit(root, {}, 'ship the folder');
+    const journal = { folder: { inode: '1', created: '1' }, phase: 'converting', branch: 'main', head: git(root, 'rev-parse', 'HEAD'), carry: [], entries: ['../victim'] };
+    const refuses = (dir) => {
+      for (const command of ['status', 'run', 'rollback', 'finish']) assert.match(convert([command, dir]).stderr, /was not made by a conversion in this place/, command);
+      assert.equal(readFileSync(victim, 'utf8'), 'mine');
+    };
 
-    // On a disk that tells the two names apart, the shipped folder is just another folder.
-    if (existsSync(join(root, '.bare-conversion'))) {
-      for (const command of ['status', 'run']) assert.match(convert([command]).stderr, /is tracked in this repository/, command);
-      assert.ok(existsSync(join(root, 'README.md')));
-    } else {
-      assert.equal(convert(['run']).status, 0);
+    write(root, { '.bare-conversion/state.json': JSON.stringify(journal), '.bare-conversion/convert.mjs': '' });
+    commit(root, {}, 'ship the folder');
+    refuses(root);
+    write(root, { '.bare-conversion/state.json': JSON.stringify({ ...journal, folder: { inode: '0', created: '0' } }) });
+    refuses(root);
+
+    // The same inside a container that came as plain files.
+    write(root, { 'sub/.bare/HEAD': 'ref: refs/heads/main\n', 'sub/.bare-conversion/state.json': JSON.stringify(journal) });
+    refuses(join(root, 'sub'));
+
+    if (POSIX) {
+      rmSync(join(root, '.bare-conversion'), { recursive: true });
+      mkdirSync(join(root, '.bare-conversion'));
+      symlinkSync(victim, join(root, '.bare-conversion', 'state.json.tmp'));
+      refuses(root);
+      rmSync(join(root, '.bare-conversion'), { recursive: true });
+      symlinkSync('src', join(root, '.bare-conversion'));
+      refuses(root);
     }
-    assert.equal(readFileSync(victim, 'utf8'), 'mine');
   });
 
-  if (POSIX) test('an earlier start that left links in the folder is replaced, not written through', (t) => {
-    const { root, convert } = clone(t);
-    const victim = join(root, '..', 'victim');
-    writeFileSync(victim, 'mine');
-    mkdirSync(join(root, '.bare-conversion'));
-    for (const name of ['state.json.tmp', 'convert.mjs', '.gitignore']) symlinkSync(victim, join(root, '.bare-conversion', name));
+  test('converts a clone that a repository around it lists, and finishes there', (t) => {
+    const { root, git, convert } = clone(t);
+    git(join(root, '..'), 'init', '-q');
+    git(join(root, '..'), 'add', 'widget');
     assert.equal(convert(['run']).status, 0);
-    assert.equal(readFileSync(victim, 'utf8'), 'mine');
-  });
-
-  test('does not act on a container that came inside another repository', (t) => {
-    const { root, git, write, convert } = clone(t);
-    write(root, { 'sub/.bare/HEAD': 'ref: refs/heads/main\n', 'sub/.bare-conversion/state.json': '{}' });
-    git(root, 'add', '-f', 'sub');
-    assert.match(convert(['run', join(root, 'sub')]).stderr, /is tracked in the repository around it/);
+    const done = convert(['finish']);
+    assert.equal(done.status, 0, done.stderr);
   });
 
   test('prints a hostile branch name as one literal argument', (t) => {
@@ -167,7 +163,7 @@ describe('convert.mjs run', () => {
     git(root, 'update-ref', `refs/remotes/origin/${name}`, 'HEAD');
     git(root, 'symbolic-ref', 'refs/remotes/origin/HEAD', `refs/remotes/origin/${name}`);
     const shown = convert(['run']).stderr;
-    assert.ok(shown.includes(`git switch ${POSIX ? `'main;touch\${IFS}x$(touch\${IFS}y)'\\''z'` : `'main;touch\${IFS}x$(touch\${IFS}y)''z'`}`), shown);
+    assert.ok(shown.includes(`git switch ${POSIX ? `'main;touch\${IFS}x$(touch\${IFS}y)'"'"'z'` : `'main;touch\${IFS}x$(touch\${IFS}y)''z'`}`), shown);
   });
 
   test('a file whose name ends like the folder of the conversion is left alone', (t) => {
@@ -186,7 +182,15 @@ describe('convert.mjs run', () => {
     write(root, { '.bare-conversion/notes.txt': 'mine' });
     const refused = convert(['finish']);
     assert.match(refused.stderr, / {2}\.bare-conversion\/notes\.txt \(not from the conversion\)\n {2}src\/index\.js \(changed\)\n/);
-    assert.equal(read(files, 'src/index.js'), 'saved by an open editor\n');
+
+    // Neither an older yes nor an interrupted finish covers what was saved since.
+    const [, code] = refused.stderr.match(/--confirm (\w+)/);
+    write(files, { 'src/index.js': 'saved by an open editor, twice\n' });
+    const journal = join(files, '..', 'state.json');
+    writeFileSync(journal, JSON.stringify({ ...JSON.parse(readFileSync(journal, 'utf8')), phase: 'finishing' }));
+    assert.match(convert(['finish', '--confirm', code]).stderr, /src\/index\.js \(changed\)/);
+    assert.equal(read(files, 'src/index.js'), 'saved by an open editor, twice\n');
+    writeFileSync(journal, JSON.stringify({ ...JSON.parse(readFileSync(journal, 'utf8')), phase: 'restored' }));
 
     rmSync(main, { recursive: true });
     const again = convert(['run']);
@@ -370,14 +374,14 @@ describe('convert.mjs rollback', () => {
     const state = JSON.parse(readFileSync(journal, 'utf8'));
     assert.equal(convert(['rollback']).status, 0);
 
-    // Killed after files/ went, and killed again after the journal went.
+    // Killed after files/ went, with a file saved in the removed worktree since.
     mkdirSync(join(hold, 'removed-worktree'), { recursive: true });
-    writeFileSync(journal, JSON.stringify({ ...state, phase: 'rolling-back' }));
+    writeFileSync(join(hold, 'removed-worktree', 'late.txt'), 'late\n');
+    const { ino, birthtimeNs } = lstatSync(hold, { bigint: true });
+    writeFileSync(journal, JSON.stringify({ ...state, folder: { inode: String(ino), created: String(birthtimeNs) }, phase: 'rolling-back' }));
     const undone = convert(['rollback']);
     assert.equal(undone.status, 0, undone.stderr);
-    mkdirSync(hold);
-    writeFileSync(join(hold, 'convert.mjs'), '');
-    assert.equal(convert(['rollback']).status, 0);
+    assert.equal(read(undone.stdout.match(/is kept in (.+?)\. Delete/)[1], 'late.txt'), 'late\n');
 
     assert.equal(existsSync(hold), false);
     assert.equal(status().state, 'plain');

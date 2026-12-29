@@ -95,7 +95,10 @@ function check(branches, options) {
   if (!target) throw new Stop(`origin/${defaultBranch} was not fetched, so nothing can be compared with it. Check the name and \`git config remote.origin.fetch\`. No verdict.`);
   // Asked directly, since a clone of a single branch has no tracking ref for the others.
   const byName = (text) => new Map(lines(text).map((line) => line.split('\trefs/heads/').reverse()));
-  const heads = byName(git('.', ['ls-remote', '--heads', 'origin']).out);
+  const listing = git('.', ['ls-remote', '--symref', 'origin', 'HEAD', 'refs/heads/*']).out;
+  const heads = byName(listing);
+  const current = listing.match(/^ref: refs\/heads\/(.+)\tHEAD\r?$/m)?.[1];
+  if (!options.default && current && current !== defaultBranch) throw new Stop(`The remote's default branch is now ${current}, not ${defaultBranch}. Run \`git remote set-head origin --auto\`, then run this again. No verdict.`);
   if (heads.get(defaultBranch) !== target) throw new Stop(`origin/${defaultBranch} is at ${target} here and at ${heads.get(defaultBranch) ?? 'no commit'} on the remote. Widen \`git config remote.origin.fetch\` to "+refs/heads/*:refs/remotes/origin/*", or run this again if somebody just pushed. No verdict.`);
   // Listed, not looked up: on a disk that ignores letter case, git finds a branch under a name it does not have.
   const local = byName(git('.', ['for-each-ref', '--format=%(objectname)%09%(refname)', 'refs/heads/']).out);
