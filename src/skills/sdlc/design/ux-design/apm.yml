@@ -4,7 +4,7 @@
 # `version:` is kept equal to package.json by scripts/sync-apm-version.js.
 # Requires apm >= 0.39.4 for per-dependency `targets:` scoping.
 name: ux-design
-version: 0.24.0
+version: 0.25.0
 description: Draft, critique, and publish designer-approved UX handoffs before implementation
 license: MIT
 
