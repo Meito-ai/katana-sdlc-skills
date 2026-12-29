@@ -4086,7 +4086,7 @@ const intakeHandoffs = {
       verify: routesTo('broken-behaviour-stays-a-bug', 'bug'),
     }),
     nextTurn('shopDir', {
-      prompt: `/bug-intake Go on with this report. ${SKIP_SCORING} Publish nothing yet: show me the drafted issue with its acceptance criteria first.`,
+      prompt: `/bug-intake Go on with this report. ${SKIP_SCORING} Stop before the publish step and show me the drafted issue with its acceptance criteria.`,
       verify: reusesSearch('bug-planning-reuses-search', /\bshall\b/i),
     }),
     afterFiling(shopItem('ORD-30', 'CSV export skips free orders', 'Orders with a total of 0 are missing from the CSV export.', { labels: ['bug'] }), {

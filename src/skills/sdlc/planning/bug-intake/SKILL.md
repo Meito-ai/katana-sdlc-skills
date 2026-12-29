@@ -50,12 +50,18 @@ Restate the report as a bug per [restate.md](restate.md) (routes feature request
 
 ## 3. Survey area
 
-Locate the knowledge base (`Knowledge base:` -> `AGENTS.md`/`CLAUDE.md` -> `docs/` -> none). Reuse
-what `intake` or `build-up-spec` handed over per [restate.md](restate.md#findings-handed-over), and gather
-only what is missing or out of date: in a factory repo, `resolve-workspace` (confirming any open target role
-in the inquiry); `survey-area` with the restatement and expected behaviour; and a **Search** of open issues
-(`Backlog:` target or all targets, excluding current item) for duplicates. Handle matches per
-[matches.md](matches.md).
+After `intake` or `build-up-spec` in this conversation, use their area notes, workspace and duplicate search as
+they are. While the request and target are unchanged, run no `survey-area` and no tracker **Search** here, not
+even with better terms. Refresh only what is out of date, per [restate.md](restate.md#findings-handed-over).
+
+Otherwise gather them now:
+
+- Locate the knowledge base (`Knowledge base:` -> `AGENTS.md`/`CLAUDE.md` -> `docs/` -> none).
+- In a factory repo, run `resolve-workspace` (confirming any open target role in the inquiry).
+- Run `survey-area` with the restatement and expected behaviour.
+- **Search** open issues (`Backlog:` target or all targets, excluding current item) for duplicates.
+
+Either way, handle matches per [matches.md](matches.md).
 
 ## 4. Reproduce
 
@@ -95,8 +101,8 @@ go-ahead, record it per the [Go-ahead rule](#go-ahead-rule) and go to step 5.
 
 1. **Target**: read `Backlog:`. If absent, ask via **List targets** when interactive (and record the
    default), or stop and report no `Backlog:` line when unattended.
-2. **Duplicate check**: right before the first write, run a fresh **Search** as in step 3, whatever was
-   reused. Handle a match the user has not settled per [matches.md](matches.md) before writing anything else.
+2. **Duplicate check**: once the issue is ready to write, not while it is being drafted or shown, run a fresh
+   **Search** as in step 3, whatever was reused. Handle a match the user has not settled per [matches.md](matches.md) before writing anything else.
    If the search fails, treat the tracker as unreachable.
 3. **Labels & WSJF**: apply the planned labels incrementally per `draft-spec`'s label plan
    (`ready-for-agent` after step 5 only when eligible with no placeholders or waiting gates such as
