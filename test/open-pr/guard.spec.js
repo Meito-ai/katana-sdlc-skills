@@ -94,17 +94,22 @@ function guard(c, { prs, args = [], hosts = [HOSTS], fail } = {}) {
 }
 
 describe('open-pr stateless guard', () => {
-  test('confirms an open GitHub PR or GitLab MR at the expected head, including local commits ahead of it', () => {
+  test('confirms an open GitHub PR or GitLab MR at the expected head, including local commits ahead of it, and reports conflicts without blocking their fix', () => {
     const gh = checkout();
     git(gh.work, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'repair');
-    const res = guard(gh, { args: ['--pr', GH_URL, '--expected-head', gh.head] });
+    const ghConflict = { mergeable: 'CONFLICTING', mergeStateStatus: 'DIRTY' };
+    const res = guard(gh, { prs: { [GH_URL]: ghPr(gh.head, ghConflict) }, args: ['--pr', GH_URL, '--expected-head', gh.head] });
     assert.equal(res.status, 0, res.err);
-    assert.deepEqual(res.out, { host: 'github', url: GH_URL, branch: 'feat-x', head: gh.head, draft: false });
+    assert.deepEqual(res.out, { host: 'github', url: GH_URL, branch: 'feat-x', head: gh.head, draft: false, ...ghConflict });
+    // The real gh returns only the fields it is asked for.
+    const asked = res.calls[0].args.at(-1).split(',');
+    assert.ok(Object.keys(ghConflict).every((field) => asked.includes(field)), `asked for ${asked}`);
 
     const gl = checkout('git@gitlab.com:acme/platform/shop.git');
-    const glRes = guard(gl, { prs: { 5: glMr(gl.head) }, args: ['--pr', GL_URL, '--expected-head', gl.head] });
+    const glConflict = { has_conflicts: true, merge_status: 'cannot_be_merged' };
+    const glRes = guard(gl, { prs: { 5: glMr(gl.head, glConflict) }, args: ['--pr', GL_URL, '--expected-head', gl.head] });
     assert.equal(glRes.status, 0, glRes.err);
-    assert.deepEqual(glRes.out, { host: 'gitlab', url: GL_URL, branch: 'feat-x', head: gl.head, draft: true });
+    assert.deepEqual(glRes.out, { host: 'gitlab', url: GL_URL, branch: 'feat-x', head: gl.head, draft: true, ...glConflict });
     assert.deepEqual(glRes.calls.map((call) => call.tool), ['glab']);
   });
 

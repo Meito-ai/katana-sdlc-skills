@@ -7,8 +7,9 @@
 // behind an already-pushed ancestor head), and local HEAD builds on it.
 // Manages no deadlines, persists no state, and writes nothing.
 //
-// Exit 0 prints {host, url, branch, head, draft}; exit 1 prints `refresh withheld: <reason>`;
-// exit 2 is a usage error.
+// Exit 0 prints {host, url, branch, head, draft} and the host's merge state as it names it: mergeable and
+// mergeStateStatus on GitHub, has_conflicts and merge_status on GitLab. A conflict never withholds a write,
+// since its fix is one. Exit 1 prints `refresh withheld: <reason>`; exit 2 is a usage error.
 
 import { execFileSync } from 'node:child_process';
 import { statSync } from 'node:fs';
@@ -107,7 +108,7 @@ const isLocalDir = (dest, cwd) => !dest.replace(drive, '').includes(':') && Bool
 
 function readPr(pr, url, cwd) {
   const res = pr.host === 'github'
-    ? run('gh', ['pr', 'view', url, '--json', 'url,state,headRefName,headRefOid,isDraft'], cwd)
+    ? run('gh', ['pr', 'view', url, '--json', 'url,state,headRefName,headRefOid,isDraft,mergeable,mergeStateStatus'], cwd)
     : run('glab', ['mr', 'view', pr.number, '--output', 'json'], cwd);
   if (!res.ok) withhold(`cannot read ${url}: ${res.why}`);
   let data;
@@ -119,6 +120,9 @@ function readPr(pr, url, cwd) {
   const fields = pr.host === 'github'
     ? { state: data.state, branch: data.headRefName, head: data.headRefOid, draft: data.isDraft, webUrl: data.url }
     : { state: data.state === 'opened' ? 'open' : data.state, branch: data.source_branch, head: data.sha, draft: data.draft, webUrl: data.web_url };
+  const mergeState = pr.host === 'github'
+    ? { mergeable: data.mergeable, mergeStateStatus: data.mergeStateStatus }
+    : { has_conflicts: data.has_conflicts, merge_status: data.merge_status };
   if (fields.webUrl) {
     const resolved = target(fields.webUrl);
     if (!resolved || resolved.host !== pr.host || resolved.number !== pr.number || !sameProject(resolved.at, pr.at)) {
@@ -131,7 +135,7 @@ function readPr(pr, url, cwd) {
   if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(fields.head)) {
     withhold(`cannot read ${url}: invalid head SHA ${fields.head}`);
   }
-  return { ...fields, state: fields.state.toLowerCase(), head: fields.head.toLowerCase() };
+  return { ...fields, state: fields.state.toLowerCase(), head: fields.head.toLowerCase(), mergeState };
 }
 
 function check({ pr: url, 'expected-head': expected, checkout: cwd = process.cwd() }) {
@@ -184,7 +188,7 @@ function check({ pr: url, 'expected-head': expected, checkout: cwd = process.cwd
   if (live.branch !== branch.out) withhold(`${url} is the PR of ${live.branch}, not of ${branch.out}`);
   if (live.head !== expected) withhold(`${url} is at ${live.head}, expected ${expected}`);
 
-  return { host: pr.host, url, branch: live.branch, head: live.head, draft: live.draft };
+  return { host: pr.host, url, branch: live.branch, head: live.head, draft: live.draft, ...live.mergeState };
 }
 
 try {
