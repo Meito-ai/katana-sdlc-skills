@@ -44,7 +44,7 @@ A user-named level (`issue` or `epic`) is step 4's starting assumption.
 
 ## 2. Survey area
 
-Use what `intake` or `bug-intake` handed over:
+Use what `intake` or `bug-intake` handed over (a bug's search has no parent epics: search for those alone):
 
 - **A finished search from this conversation**, with the request and target unchanged: run no tracker **Search**
   in this step, not even with better terms or to double-check. Step 8 searches again.

@@ -1,6 +1,6 @@
 # The preview
 
-Step 8's single check before publishing:
+Step 8's check before publishing:
 
 ## Prepare
 

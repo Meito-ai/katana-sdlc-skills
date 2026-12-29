@@ -1,8 +1,8 @@
 # Duplicate matches
 
-Applies to step 2's initial **Search**, handed over or run here, and to step 8's fresh one (the chosen
-target, else `Backlog:`, else all targets; read **every page** via the adapter's pagination). Skip the item
-itself when refining in place, and a match the user already settled unless it has changed.
+Applies to the **Search** in steps 2 and 8 (the chosen target, else `Backlog:`, else all targets; read
+**every page** via the adapter's pagination). Skip the item itself when refining in place, and a match the user
+already settled unless it has changed.
 
 - **Duplicate** (open item tracking the same work by domain concept): the original was only discovered, so
   it stays read-only until the user agrees.

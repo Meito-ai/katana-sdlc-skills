@@ -1,6 +1,6 @@
 # Matches
 
-Applies to matches in step 3, handed over or found there, and in step 7's fresh **Search**:
+Applies to matches in steps 3 and 7:
 
 - **Duplicate** (open issue tracking the same bug by domain concept): the original was only discovered, so
   it stays read-only until the user agrees.
