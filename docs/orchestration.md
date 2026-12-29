@@ -30,11 +30,12 @@ supplies Katana and its dependencies, skip local APM installation in the target 
     the spec since, stops and names it without changing code.
   - Uses `tdd` and `diagnosing-bugs`, includes ADRs for approved significant decisions, runs
     applicable checks, commits tested work locally before `code-review` / `security-review`, and
-    commits any review fixes before rechecking.
+    commits any review fixes and the cuts of its [cut pass](../src/skills/sdlc/delivery/open-pr/cut-pass.md)
+    before rechecking.
   - Does **not** prompt or wait for interactive human replies, does **not** push branches or open
     PRs, and does **not** write to the issue tracker unless explicitly instructed.
-  - Returns a concise prose summary: commits, files changed, checks run, review findings, and any
-    open blockers or design questions.
+  - Returns a concise prose summary: commits, files changed, checks run, review findings, the cut pass
+    result, and any open blockers or design questions. Pass that result on to `open-pr`.
 - **`open-pr` (description-only mode)** writes a complete PR description (summary, checks,
   decisions/ADRs, and linked items) to a requested file path without pushing, calling `gh` or
   `glab`, touching the code host, or modifying the tracker. When `visual-pr` is installed, it adds

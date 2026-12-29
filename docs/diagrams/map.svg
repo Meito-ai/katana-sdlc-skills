@@ -282,7 +282,7 @@
 <text x="830" y="216" font-size="20" font-weight="bold">security-review</text>
 <text x="830" y="241" font-size="18">Authn/authz, secrets, boundaries</text>
 <rect class="check" x="1288" y="190" width="400" height="64" rx="16" stroke-width="2"/>
-<text x="1300" y="216" font-size="20" font-weight="bold">Fix blockers &amp; recheck</text>
+<text x="1300" y="216" font-size="20" font-weight="bold">Fix blockers, cut &amp; recheck</text>
 <text x="1300" y="241" font-size="18">Stop if stuck without new approach</text>
 <rect class="outcome" x="1738" y="190" width="618" height="64" rx="24" stroke-width="2"/>
 <text x="1750" y="216" font-size="20" font-weight="bold">Headless worker: tested commits</text>
