@@ -19,11 +19,11 @@ Watch live host data in the active session (no background process, monitoring sc
 
   ```bash
   gh pr view '<url>' --json 'state,isDraft,headRefOid,mergeable,mergeStateStatus,statusCheckRollup,reviews,comments'
-  gh api graphql -F 'owner=<owner>' -F 'repo=<repo>' -F 'number=<number>' -f 'query=query($owner:String!,$repo:String!,$number:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$number){reviewThreads(last:100){nodes{id isResolved comments(last:50){nodes{databaseId author{login} body url}}}}}}}'
+  gh api graphql -f 'owner=<owner>' -f 'repo=<repo>' -F 'number=<number>' -f 'query=query($owner:String!,$repo:String!,$number:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$number){reviewThreads(last:100){nodes{id isResolved comments(last:50){nodes{databaseId author{login} body url}}}}}}}'
   ```
 
   Run both once and read what they say. Then you may wait with a loop in your shell:
-  - Save each read to a file in a folder you create in the system's temporary directory, and compare the files with **what you last read**. A fresh read as the baseline would hide what arrived meanwhile.
+  - Save each read to a file in a fresh folder in the system's temporary directory (remove it when the watch ends), and compare the files with **what you last read**. A fresh read as the baseline would hide what arrived meanwhile.
   - **End the loop as soon as a read fails or anything changes**, print what changed, handle it, and start again.
   - End it before your shell tool's time limit too (often two minutes unless you ask for more), and start again until the deadline. Each call defines everything it needs.
 

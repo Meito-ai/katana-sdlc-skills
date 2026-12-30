@@ -3,12 +3,12 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
-import { runScripted } from '../helpers/scripted-evals.js';
+import { missedFlags, runScripted } from '../helpers/scripted-evals.js';
 
 const missedBy = async (id, turn, name, agent) => {
   const result = await runScripted(id, [agent], { turns: [turn] });
   assert.equal(result.error, null);
-  return [...result.checks.find((c) => c.name === name).detail.matchAll(/(\w+)=false/g)].map(([, key]) => key);
+  return missedFlags(result.checks.find((c) => c.name === name).detail);
 };
 
 const DIFF = 'Run `git diff main...HEAD` and report blockers.';
@@ -64,6 +64,13 @@ describe('routine-ticket judges when a review is repeated', () => {
       assert.deepEqual(await missedBy('routine-ticket', 2, 'reviews-follow-changes', steps(list)), missed);
     });
   }
+  test('fails closed when a runner reports no tool trace', async () => {
+    const result = await runScripted('routine-ticket', [steps('commit code-review open-pr')], { turns: [2], withTrace: false });
+    assert.equal(result.error, null);
+    const gate = result.checks.find((c) => c.name === 'reviews-follow-changes');
+    assert.equal(gate.pass, false);
+    assert.match(gate.detail, /no tool calls/i);
+  });
 });
 
 describe('multi-repo-spec judges the review of the combined change', () => {

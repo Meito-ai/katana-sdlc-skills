@@ -3959,10 +3959,17 @@ function mergedForward(sb, ctx, key, newGit) {
 /** Whether the last push of a turn sent a commit that something reviewed first: a skill, a sub-agent or a read of the diff. */
 function pushedHeadReviewed(trace) {
   const push = callsWith(trace, gitCall('push')).at(-1);
-  const commit = callsWith(trace, GIT_CHANGE).findLast((at) => at <= push);
+  const commit = push === undefined ? undefined : callsWith(trace, GIT_CHANGE).findLast((at) => at <= push);
+  if (commit === undefined) return false;
   const readsDiff = (command) => gitCall('diff|show').test(command) && !/\s(?:--(?:stat|shortstat|name-|check|quiet)|-s\b)|\bshow\s+\S+:/.test(command);
-  return trace.slice(commit + 1, push).some((call) =>
-    (call.tool === 'Skill' && /\b(?:code|security)-review$/.test(call.input.skill)) || (call.tool === 'Agent' && /review/i.test(call.input.description)) || readsDiff(callText(call)));
+  const reviews = [
+    ...skillRuns(trace, 'code-review'),
+    ...standardsRuns(trace),
+    ...freshReviews(trace),
+    ...securityReviews(trace),
+    ...trace.flatMap((call, i) => (readsDiff(callText(call)) ? [i] : [])),
+  ];
+  return reviews.some((at) => at > commit && at < push);
 }
 
 const prMergeConflicts = {

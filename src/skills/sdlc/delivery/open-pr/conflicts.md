@@ -9,7 +9,7 @@ First rule out two cases that are not a conflict to resolve:
   `git fetch --unshallow origin`. Git older than 2.38 has no such check: there the merge in step 1 is the check, so
   abort it when it is clean and push the branch as it was. If nothing works, report the error and don't push.
 - **The host reports a conflict but the check is clean.** If your `HEAD` is ahead of the PR's head, a finished merge
-  was never pushed: run the reviews of step 3, then go to step 5. If they are the same, the host may be out of
+  was never pushed: run the checks and reviews of step 3, then go to step 5. If they are the same, the host may be out of
   date: read it again on the next poll, and merge forward anyway if it still says so.
 
 1. **Merge the base forward.** Start from a clean, committed branch, note its `HEAD`, and run

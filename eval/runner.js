@@ -108,7 +108,9 @@ function addUsage(total, next) {
   return out;
 }
 
-export function createAgentRunner({ runner = 'claude', model, cmd, timeoutMs = 1_200_000 } = {}) {
+export const DEFAULT_TIMEOUT_MS = 1_200_000;
+
+export function createAgentRunner({ runner = 'claude', model, cmd, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
   if (runner === 'command') {
     if (!cmd) throw new Error('--runner command requires --cmd <shell command>');
     return async ({ prompt, cwd, sb, priorTurns }) => {
