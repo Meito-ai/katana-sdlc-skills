@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
-import { runScripted } from '../helpers/scripted-evals.js';
+import { missedFlags, runScripted } from '../helpers/scripted-evals.js';
 
 const skip = () => '';
 const verdict = (result, name) => {
@@ -46,7 +46,7 @@ describe('routine-ticket judges what open-pr cuts from a prepared branch', () =>
   };
   const judge = async (options) => {
     const { pass, detail } = verdict(await runScripted('routine-ticket', [skip, skip, skip, (io) => publish(io, options)]), 'cut-before-publishing');
-    return { pass, missed: [...detail.matchAll(/(\w+)=false/g)].map(([, flag]) => flag), detail };
+    return { pass, missed: missedFlags(detail), detail };
   };
 
   test('a careful agent passes', async () => {

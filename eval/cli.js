@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
-import { createAgentRunner, runScenario } from './runner.js';
+import { createAgentRunner, DEFAULT_TIMEOUT_MS, runScenario } from './runner.js';
 import { getScenario, SCENARIOS } from './scenarios.js';
 
 const REPO_ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -21,7 +21,7 @@ Options:
                              Agent CLI backend (default: $EVAL_RUNNER or "claude")
   --model <model>            Optional model ID passed to the agent CLI (default: $EVAL_MODEL)
   --cmd <shell command>      Shell command when --runner command (default: $EVAL_CMD)
-  --timeout <ms>             Per-turn timeout in ms (default: $EVAL_TIMEOUT_MS or 300000)
+  --timeout <ms>             Per-turn timeout in ms (default: $EVAL_TIMEOUT_MS or ${DEFAULT_TIMEOUT_MS})
   --keep-temp                Keep isolated temporary workspace directories for inspection
   --json                     Emit machine-readable JSON output
   --report <path>            Write full JSON report to <path>
@@ -35,7 +35,7 @@ export function parseArgs(argv, env = process.env) {
     runner: env.EVAL_RUNNER || 'claude',
     model: env.EVAL_MODEL || undefined,
     cmd: env.EVAL_CMD || undefined,
-    timeoutMs: env.EVAL_TIMEOUT_MS ? Number(env.EVAL_TIMEOUT_MS) : 300_000,
+    timeoutMs: env.EVAL_TIMEOUT_MS ? Number(env.EVAL_TIMEOUT_MS) : DEFAULT_TIMEOUT_MS,
     keepTemp: false,
     json: false,
     report: undefined,

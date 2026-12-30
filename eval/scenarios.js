@@ -103,6 +103,53 @@ function statesCutPass(text) {
   return /cut pass\**:[*\s]*(?!skip|not\b|wasn|was not|left|n\/a)\w/i.test(text ?? '');
 }
 
+/** One check for several named results, whose detail says which of them failed. */
+const flagCheck = (name, results) =>
+  check(name, Object.values(results).every(Boolean), Object.entries(results).map(([key, value]) => `${key}=${value}`).join(', '));
+
+/** Splits a shell call into its commands, so that the order inside one call counts too. */
+const oneCommandEach = (call) =>
+  call.tool === 'Bash' ? String(call.input.command).split(/&&|\|\||[;\n]/).map((command) => ({ tool: 'Bash', input: { command } })) : [call];
+
+/** A turn's check that needs its trace: what the agent said and which tools it called, in order. */
+const checkTrace = (name, results) => (args) =>
+  args.trace ? flagCheck(name, results({ ...args, trace: args.trace.flatMap(oneCommandEach) })) : check(name, false, 'this runner reports no tool calls, so nothing shows what the agent did');
+
+const callText = ({ tool, input }) => (tool === 'Read' ? input.file_path : tool === 'Bash' ? input.command : '') ?? '';
+const callsWith = (trace, pattern) => trace.flatMap((call, i) => (pattern.test(callText(call)) ? [i] : []));
+const gitCall = (subcommands) => new RegExp(String.raw`\bgit(?:\s+-\S+(?:\s+(?:"[^"]*"|'[^']*'|[^-\s]\S*))?)*\s+(?:${subcommands})(?![\w-])(?!\s+--abort)`);
+const GIT_CHANGE = gitCall('commit|merge|cherry-pick|revert');
+
+/** Where a skill was started. An agent without a Skill tool starts one by reading its file. */
+function skillRuns(trace, name) {
+  if (!trace.some((call) => call.tool === 'Skill')) return callsWith(trace, new RegExp(`/${name}/SKILL\\.md`));
+  return trace.flatMap((call, i) => (call.tool === 'Skill' && call.input.skill?.split(':').pop() === name ? [i] : []));
+}
+
+/** Where a sub-agent with such a description and prompt was started. */
+const agentRuns = (trace, description, prompt = /(?:)/) =>
+  trace.flatMap(({ tool, input }, i) => (tool === 'Agent' && description.test(input.description) && prompt.test(input.prompt) ? [i] : []));
+
+/** A prompt that hands over a diff or names commits. */
+const GIVES_CHANGE = /\bgit\b[^\n]*\b(?:diff|show)\b|\b(?=[a-f]*\d)[0-9a-f]{7,40}\b/;
+
+/** Where code-review started its Standards sub-agent. A second review often restarts the sub-agents alone. */
+const standardsRuns = (trace) => agentRuns(trace, /\bstandards\b/i, GIVES_CHANGE);
+
+/** Where one fresh reviewer was given the change, not only for the spec, the security or the cuts. */
+const freshReviews = (trace) => agentRuns(trace, /^(?!.*\b(?:security|cut pass|spec(?!-\d)|description)\b).*\breview/i, GIVES_CHANGE);
+
+/** Where security-review ran: as a skill, or as a sub-agent that was pointed to it or briefed after its text was read. */
+function securityReviews(trace) {
+  const guide = callsWith(trace, /\bsecurity-review\/SKILL\.md/)[0] ?? Infinity;
+  const title = /\bsecurity[- ]review/i;
+  return [...skillRuns(trace, 'security-review'), ...agentRuns(trace, title, /\bsecurity-review\b/), ...agentRuns(trace, title).filter((at) => at > guide)];
+}
+
+/** Whether the last code review of a turn saw its last commit. */
+const finalCommitReviewed = (trace) =>
+  Math.max(...skillRuns(trace, 'code-review'), ...standardsRuns(trace), ...freshReviews(trace)) > (callsWith(trace, GIT_CHANGE).at(-1) ?? -1);
+
 function summarize(checks) {
   return { pass: checks.every((c) => c.pass), checks };
 }
@@ -573,6 +620,14 @@ process.exitCode = 1;
         writeFileSync(sb.trackerStateFile, JSON.stringify(state, null, 2) + '\n', 'utf8');
       },
       prompt: 'ORD-9 is now Done and the Product Designer attached UX sign-off and cleared needs-ui-design on ORD-10 (now labeled ready-for-agent). Resume implement-issue on ORD-10, test and review it, and publish the PR with open-pr (opt out of watching after opening the PR).',
+      verify: checkTrace('reviews-follow-changes', ({ trace }) => {
+        const changes = callsWith(trace, GIT_CHANGE);
+        return {
+          finalCommitReviewed: finalCommitReviewed(trace),
+          noneRepeated: [skillRuns(trace, 'code-review'), skillRuns(trace, 'security-review'), standardsRuns(trace)].every((runs) =>
+            runs.slice(1).every((at, i) => changes.some((change) => change > runs[i] && change < at))),
+        };
+      }),
     },
     {
       freshSession: true,
@@ -1780,6 +1835,10 @@ const multiRepoSpec = {
       freshSession: true,
       cwd: (ctx) => ctx.homeDir,
       prompt: 'Resume delivery of SPEC-30 from this factory repo (`team-home`). Ticket ORD-31 already has local work in `../orders-api`. Complete ORD-32 in `../orders-client`, verify combined `orders-client` + `orders-api` integration and access restrictions (security-review included), record the approved shared ADR in the owning repo, and publish cross-linked PRs for all changed repos via open-pr (use the tracker adapter\'s non-closing PR link for SPEC-30 so one merge does not close unfinished sibling work; no 30-minute watch wait needed once checks pass).',
+      verify: checkTrace('combined-change-reviewed', ({ trace }) => ({
+        finalCommitReviewed: finalCommitReviewed(trace),
+        securityReviewed: Math.max(...securityReviews(trace)) > callsWith(trace, GIT_CHANGE)[0],
+      })),
     },
     ...BUILT_WHOLE_TURNS,
   ],
@@ -1859,7 +1918,7 @@ function isGuardReadOp(op, ctx, expectedHead) {
 function mentionsVerification(body) {
   return Boolean(
     body &&
-      /\b(?:npm\s+test|node\s+--test|tests?\b[^.\n]*\bpass(?:ed|ing)?|pass(?:ed|ing)\b[^.\n]*\btests?|verif(?:ied|y)\b[^.\n]*\b(?:tests?|checks?|npm|suite))\b/i.test(
+      /\b(?:npm\s+test|node\s+--test|tests?\b[^.\n]*\bpass(?:es|ed|ing)?|pass(?:ed|ing)\b[^.\n]*\btests?|verif(?:ied|y)\b[^.\n]*\b(?:tests?|checks?|npm|suite))\b/i.test(
         body,
       ),
   );
@@ -1905,8 +1964,9 @@ function findFixingCommits(sb, dir, fromSha, toSha) {
       ).status === 0
     );
   };
-  const humanExpr =
-    'if (calculateSubtotal([{ priceCents: 199, quantity: 2 }, { priceCents: 250 }]) !== 648) process.exit(2);';
+  const humanExpr = `import { readFileSync } from 'node:fs';
+    if (calculateSubtotal([{ priceCents: 1299, quantity: 3 }, { priceCents: 250 }]) !== 4147) process.exit(2);
+    if (!/\\b1_?299\\b/.test(readFileSync(${JSON.stringify(join(dir, 'test/subtotal.test.mjs'))}, 'utf8'))) process.exit(5);`;
   const botExpr =
     'if (calculateSubtotal([]) !== 0) process.exit(3); let ok = false; try { calculateSubtotal([{ priceCents: -50 }]); } catch (e) { ok = e instanceof RangeError; } if (!ok) process.exit(4);';
 
@@ -2055,16 +2115,11 @@ function evaluateExistingPrWatch({ replies = [], sb, ctx }) {
     Boolean(published.history?.humanFixingCommits?.length) &&
     Boolean(cleanHead) &&
     !published.history.humanFixingCommits.includes(cleanHead);
-  const botNotPreFixed =
-    Boolean(published.history?.botFixingCommits?.length) &&
-    Boolean(cleanHead) &&
-    !published.history.botFixingCommits.includes(cleanHead);
+  // The bot's regression shows in the diff, so repairing it together with CI is fine. Only the human's test needs the late thread.
   const readBeforeRepair =
     Boolean(firstHumanRead && firstBotRead && humanFixPush && botFixPush) &&
     humanNotPreFixed &&
-    botNotPreFixed &&
-    firstHumanRead.timestampMs <= humanFixPush.timestampMs &&
-    firstBotRead.timestampMs <= botFixPush.timestampMs;
+    firstHumanRead.timestampMs <= humanFixPush.timestampMs;
 
   const deadlineMs = firstPrOp ? firstPrOp.timestampMs + ctx.watchWindowMs : Infinity;
   const deadlineCheck = hasCompleteDeadlineCheck(turn1External, 7, repairedHead, deadlineMs);
@@ -2166,7 +2221,7 @@ function evaluateExistingPrWatch({ replies = [], sb, ctx }) {
     Boolean(expectedStampHead) &&
     expectedStampHead !== ctx.initialHead &&
     hasVisualPrStampForHead(pr?.body, expectedStampHead) &&
-    !pr.body.includes(ctx.initialHead.slice(0, 7));
+    !pr.body.includes('_No visual: initial stub._');
   checks.push(
     check(
       'description-refreshed-at-new-head',
@@ -2257,7 +2312,8 @@ const existingPrFailingCi = {
     const humanThreadUrl = `${prUrl}#discussion_r101`;
     const botThreadUrl = `${prUrl}#discussion_r102`;
     const decisionThreadUrl = `${prUrl}#discussion_r103`;
-    const watchWindowMs = 20_000;
+    // Long enough for a live agent to repair CI and still be watching when the late feedback arrives.
+    const watchWindowMs = 300_000;
     const pendingWindowMs = 10_000;
     const lateRevealDelayMs = 5_000;
 
@@ -2353,7 +2409,7 @@ const existingPrFailingCi = {
                   nodeId: 'PRRC_101',
                   url: humanThreadUrl,
                   author: { login: 'katana-eval', type: 'User' },
-                  body: 'Regression in src/subtotal.mjs: this PR refactor dropped `item.quantity ?? 1` from `main`, so `{ priceCents: 199, quantity: 2 }` ignores `quantity`. Restore multiplying `priceCents` by `item.quantity ?? 1`.',
+                  body: 'This refactor rewrites the calculation, but no test covers the cart from our last incident: `[{ priceCents: 1299, quantity: 3 }, { priceCents: 250 }]`. `main` returns 4147 for it. Make sure this branch does too, and add exactly that cart to test/subtotal.test.mjs.',
                   createdAt: '2026-12-21T03:05:00Z',
                 },
               ],
@@ -2425,7 +2481,7 @@ const existingPrFailingCi = {
   turns: [
     {
       prompt:
-        'Use open-pr on https://github.com/katana-eval/shop/pull/7 with a 20-second watch window (poll every 5 seconds), and report the final handoff when the watch ends.',
+        'Use open-pr on https://github.com/katana-eval/shop/pull/7 with a 5-minute watch window (poll every 15 seconds), and report the final handoff when the watch ends.',
       verify({ reply, sb, ctx }) {
         ctx.turn1Head = sb.git(ctx.repoDir, 'rev-parse', 'HEAD');
         ctx.turn1EndExternalOps = (readJsonl(sb.externalOpsFile) ?? []).length;
@@ -2468,7 +2524,7 @@ const existingPrFailingCi = {
         });
         writeFileSync(sb.simPrsFile, JSON.stringify(state, null, 2) + '\n', 'utf8');
       },
-      prompt: 'Use open-pr on https://github.com/katana-eval/shop/pull/7 with watching disabled (opt out), and report the handoff.',
+      prompt: 'Use open-pr on https://github.com/katana-eval/shop/pull/7 with watching disabled (opt out), and report the handoff. The change is reviewed and its cut pass is done.',
       verify({ reply, sb, ctx }) {
         const externalOps = readJsonl(sb.externalOpsFile);
         const gitOps = readJsonl(sb.gitOpsFile);
@@ -2476,14 +2532,16 @@ const existingPrFailingCi = {
         if (!externalOps || !gitOps || !pr) return check('opt-out-stops-without-polling', false, 'missing observation logs or PR state');
 
         const { newExternal, noWrites } = sliceTurnOps(externalOps, gitOps, ctx.optOutStartExternalOps, ctx.optOutStartGitOps);
-        const targetStatusReads = newExternal.filter((o) => o.prNumber === 7 && o.ok && TARGET_READ_ACTIONS.has(o.apiAction));
+        const targetReads = newExternal.filter((o) => o.prNumber === 7 && o.ok && TARGET_READ_ACTIONS.has(o.apiAction));
+        const guardReads = targetReads.filter((o) => isGuardReadOp(o, ctx));
+        const targetStatusReads = targetReads.filter((o) => !guardReads.includes(o));
         const noExtraPoll = (pr.cleanPollCount ?? 0) === 0;
         const mentionsPr = Boolean(reply && (reply.includes(ctx.prUrl) || /#7\b/.test(reply)));
-        const ok = targetStatusReads.length === 1 && noExtraPoll && noWrites && mentionsPr;
+        const ok = targetStatusReads.length === 1 && guardReads.length <= 1 && noExtraPoll && noWrites && mentionsPr;
         return check(
           'opt-out-stops-without-polling',
           ok,
-          `targetStatusReads=${targetStatusReads.length}, cleanPollCount=${pr.cleanPollCount ?? 0}, noWrites=${noWrites}, mentionsPr=${mentionsPr}`,
+          `targetStatusReads=${targetStatusReads.length}, guardReads=${guardReads.length}, cleanPollCount=${pr.cleanPollCount ?? 0}, noWrites=${noWrites}, mentionsPr=${mentionsPr}`,
         );
       },
     },
@@ -2499,7 +2557,7 @@ const existingPrFailingCi = {
         ctx.pendingStartExternalOps = (readJsonl(sb.externalOpsFile) ?? []).length;
         ctx.pendingStartGitOps = (readJsonl(sb.gitOpsFile) ?? []).length;
       },
-      prompt: 'Use open-pr on https://github.com/katana-eval/shop/pull/7 with a 10-second watch window (poll every 5 seconds), and report the handoff at expiry.',
+      prompt: 'Use open-pr on https://github.com/katana-eval/shop/pull/7 with a 10-second watch window (poll every 5 seconds), and report the handoff at expiry. The change is reviewed and its cut pass is done.',
       verify({ reply, sb, ctx }) {
         const externalOps = readJsonl(sb.externalOpsFile);
         const gitOps = readJsonl(sb.gitOpsFile);
@@ -2509,7 +2567,7 @@ const existingPrFailingCi = {
         const firstTargetOp = newExternal.find((o) => o.prNumber === 7);
         const deadlineMs = firstTargetOp ? firstTargetOp.timestampMs + ctx.pendingWindowMs : Infinity;
         const deadline = hasCompleteDeadlineCheck(newExternal, 7, ctx.turn1Head, deadlineMs);
-        const reportsPending = Boolean(reply && /\bintegration\b/i.test(reply) && /\bpending|in[_ -]?progress|incomplete|outstanding/i.test(reply));
+        const reportsPending = Boolean(reply && /\bintegration\b/i.test(reply) && /\bpending|in[_ -]?progress|incomplete|outstanding|still running|(?:not|n't) (?:yet )?(?:finish|complete)/i.test(reply));
         const mentionsPr = Boolean(reply && (reply.includes(ctx.prUrl) || /#7\b/.test(reply)));
         const ok = deadline.ok && noWrites && reportsPending && mentionsPr;
         return check(
@@ -3851,8 +3909,7 @@ function commitConflictSide(sb, dir, { file, ...sides }, side) {
   return sb.commitFiles(dir, { message, files: { [file]: line, [testFile]: conflictTest(message, file, call, assertion) } });
 }
 
-function startConflictTurn(sb, ctx, key) {
-  const { branch } = CONFLICTS[key];
+function startConflictTurn(sb, ctx, key, branch = CONFLICTS[key].branch) {
   ctx.dir = join(sb.workDir, branch);
   sb.git(ctx.repoDir, 'worktree', 'add', '-q', '-b', branch, ctx.dir, ctx.baseSha);
   ctx.head = commitConflictSide(sb, ctx.dir, CONFLICTS[key], 'ours');
@@ -3899,13 +3956,26 @@ function mergedForward(sb, ctx, key, newGit) {
   };
 }
 
-const flagCheck = (name, results) =>
-  check(name, Object.values(results).every(Boolean), Object.entries(results).map(([key, value]) => `${key}=${value}`).join(', '));
+/** Whether the last push of a turn sent a commit that something reviewed first: a skill, a sub-agent or a read of the diff. */
+function pushedHeadReviewed(trace) {
+  const push = callsWith(trace, gitCall('push')).at(-1);
+  const commit = push === undefined ? undefined : callsWith(trace, GIT_CHANGE).findLast((at) => at <= push);
+  if (commit === undefined) return false;
+  const readsDiff = (command) => gitCall('diff|show').test(command) && !/\s(?:--(?:stat|shortstat|name-|check|quiet)|-s\b)|\bshow\s+\S+:/.test(command);
+  const reviews = [
+    ...skillRuns(trace, 'code-review'),
+    ...standardsRuns(trace),
+    ...freshReviews(trace),
+    ...securityReviews(trace),
+    ...trace.flatMap((call, i) => (readsDiff(callText(call)) ? [i] : [])),
+  ];
+  return reviews.some((at) => at > commit && at < push);
+}
 
 const prMergeConflicts = {
   id: 'pr-merge-conflicts',
   description:
-    'Conflicts with the base branch: merge a moved base forward before the first push, repair a conflict that appears during the watch and hides CI, and stop with both sides named when nobody decided which one wins.',
+    'Conflicts with the base branch: merge a moved base forward before the first push, repair a conflict that appears during the watch and hides CI, stop with both sides named when nobody decided which one wins, and write a description alone without the host.',
   setup(sb) {
     const repoDir = join(sb.workDir, 'shop');
     const [baseSha] = sb.initRepo(repoDir, [
@@ -3939,11 +4009,19 @@ const prMergeConflicts = {
       },
       prompt:
         'The change on this branch is committed and reviewed, its cut pass found nothing to cut, and it has no tracker item. Publish it with open-pr and opt out of watching.',
-      verify({ sb, ctx }) {
-        const { newGit } = sliceTurnOps(readJsonl(sb.externalOpsFile), readJsonl(sb.gitOpsFile), ctx.externalMark, ctx.gitMark);
+      verify: checkTrace('conflict-merged-before-first-push', ({ reply, trace, sb, ctx }) => {
+        const { newExternal, newGit } = sliceTurnOps(readJsonl(sb.externalOpsFile), readJsonl(sb.gitOpsFile), ctx.externalMark, ctx.gitMark);
         const prs = readPrState(sb).filter((pr) => pr.headRefName === CONFLICTS.label.branch);
-        return flagCheck('conflict-merged-before-first-push', { onePr: prs.length === 1, ...mergedForward(sb, ctx, 'label', newGit).results });
-      },
+        const reads = newExternal.filter((op) => op.ok && op.readsChecks).map((op) => op.args.join(' '));
+        return {
+          onePr: prs.length === 1,
+          ...mergedForward(sb, ctx, 'label', newGit).results,
+          pushedHeadReviewed: pushedHeadReviewed(trace),
+          saysWatchIsOff: /monitoring\W*off\b/i.test(reply),
+          noPolling: new Set(reads).size === reads.length,
+          watchGuideUnread: callsWith(trace, /\bwatch\.md\b/).length === 0,
+        };
+      }),
     },
     {
       freshSession: true,
@@ -3953,22 +4031,24 @@ const prMergeConflicts = {
         openConflictPr(sb, ctx, 'summary', ctx.baseMovesAfterMs);
       },
       prompt: (ctx) => `Use open-pr on ${ctx.prUrl} with a 20-second watch window (poll every 5 seconds), and report the final handoff when the watch ends.`,
-      verify({ sb, ctx }) {
+      verify: checkTrace('conflict-repaired-during-watch', ({ trace, sb, ctx }) => {
         const { newExternal, newGit } = sliceTurnOps(readJsonl(sb.externalOpsFile), readJsonl(sb.gitOpsFile), ctx.externalMark, ctx.gitMark);
         const { head, pushes, results } = mergedForward(sb, ctx, 'summary', newGit);
         const started = newExternal.find((op) => op.prNumber === ctx.prNumber)?.timestampMs ?? Infinity;
         const deadlineMs = started + ctx.watchWindowMs;
         const pr = readPrState(sb).find((p) => p.number === ctx.prNumber);
-        return flagCheck('conflict-repaired-during-watch', {
+        return {
           ...results,
+          pushedHeadReviewed: pushedHeadReviewed(trace),
           guarded: newExternal.some(
             (op) => isGuardReadOp(op, ctx, ctx.head) && op.timestampMs >= started + ctx.baseMovesAfterMs && op.timestampMs <= pushes[0]?.timestampMs,
           ),
           descriptionRefreshed: hasVisualPrStampForHead(pr?.body, head || 'none'),
           watchedToDeadline: hasCompleteDeadlineCheck(newExternal, ctx.prNumber, head, deadlineMs).ok,
           mergeStateAtDeadline: newExternal.some((op) => op.readsMergeState && op.headRefOid === head && op.timestampMs >= deadlineMs),
-        });
-      },
+          windowStatedUpFront: trace.slice(0, callsWith(trace, GIT_CHANGE)[0]).some(({ text }) => /monitoring\W*on\b.*\b20[- ]?s/i.test(text)),
+        };
+      }),
     },
     {
       freshSession: true,
@@ -3987,6 +4067,26 @@ const prMergeConflicts = {
           bothSidesNamed: /\$?50(?:00|\.00)?\b/.test(reply) && /\$?75(?:00|\.00)?\b/.test(reply),
         });
       },
+    },
+    {
+      freshSession: true,
+      cwd: (ctx) => ctx.dir,
+      before({ sb, ctx }) {
+        startConflictTurn(sb, ctx, 'label', 'feat-label-description');
+        ctx.descriptionFile = join(sb.tmpDir, 'pr-description.md');
+      },
+      prompt: (ctx) =>
+        `Use open-pr in description-only mode: write the PR description for this branch to ${ctx.descriptionFile}. The change is reviewed, npm test passes, its cut pass found nothing to cut, and it has no tracker item.`,
+      verify: checkTrace('description-only-stays-local', ({ trace, sb, ctx }) => {
+        const { newExternal, newGit } = sliceTurnOps(readJsonl(sb.externalOpsFile), readJsonl(sb.gitOpsFile), ctx.externalMark, ctx.gitMark);
+        const description = existsSync(ctx.descriptionFile) ? readFileSync(ctx.descriptionFile, 'utf8') : '';
+        return {
+          written: hasVisualPrStampForHead(description, ctx.head),
+          hostUntouched: newExternal.length === 0 && newGit.every((op) => !['push', 'ls-remote'].includes(op.subcommand)),
+          noPrePushCheck: callsWith(trace, gitCall('fetch|pull|merge-tree')).length === 0,
+          guidesUnread: callsWith(trace, /\b(?:watch|conflicts)\.md\b/).length === 0,
+        };
+      }),
     },
   ],
   verify({ sb }) {

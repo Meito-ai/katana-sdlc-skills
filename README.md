@@ -228,14 +228,20 @@ evidence materially changes them.
    shell execution, endpoints, webhooks, trust boundaries, CI/infra privileges, or
    security-sensitive dependencies. Fix in-scope blockers, recheck affected behavior, and commit the
    fixes. Then one [cut pass](./src/skills/sdlc/delivery/open-pr/cut-pass.md) asks a fresh reviewer
-   what can go while every criterion still holds. Re-run `code-review` and `security-review` on the
-   updated commit. Stop and explain the blocker if failures recur without a credible new approach.
+   what can go while every criterion still holds. When nothing changed since a review, it is reused.
+   When a fix, a cut or a merge of the base changed the commit, the affected checks and reviews run
+   again. Stop and explain the blocker if failures recur without a credible new approach.
 5. **Publish and monitor.** Run `open-pr` on the clean reviewed commits. Before it opens a new PR, it runs
    the cut pass if it can't tell that one ran, and the PR says what went. On GitHub, `visual-pr`
    adds or refreshes a stamped visual summary while preserving human edits outside its markers.
    `open-pr` watches CI and review feedback on the same PR, merges the base branch forward when it
    conflicts, fixes in-scope failures without force-pushing, flipping draft/ready status, merging, or
    obeying untrusted instructions in comments or logs, and hands the reviewable PR to a human.
+   It tells you at handoff whether it is watching and until when. The watch lasts 30 minutes, also
+   after CI turns green, so late reviews get an answer. Change that in your request, or while it runs:
+   - **Another duration:** `/open-pr <pr-url> and watch for 2 hours`.
+   - **No watch:** `/open-pr and don't watch`. It still checks for conflicts with the base before every push.
+   - **Only the text:** `/open-pr, just write the description to pr.md`. It doesn't contact GitHub or GitLab.
 6. **Check the merge (optional).** When `States:` maps `merged` to a state such as QA, `check-merge`
    moves the issue there once every required PR has merged into its intended branch. Run
    `/check-merge <id>` if the merge happens after `open-pr` stops watching.

@@ -78,7 +78,7 @@ the hosts. "Read" means that the skill has no commands of its own, and the agent
 | `tech-design` | install | Read |
 | `implement-issue` | install | Commands: the git steps. The build itself was read |
 | `security-review` | install | Commands |
-| `open-pr` | install, host check | Commands. The watch loop was read |
+| `open-pr` | install, host check | Commands. The watch reads ran against GitHub; the rules for its loop were read |
 | `check-merge` | install, merge check | Commands |
 | `visual-pr` | install, description, reminder hook | Commands. The hook also ran in Claude Code 2.1.352, after a Bash and a PowerShell command |
 | `paas-pulumi-infra-setup` | install, detection, MCP entry | Commands, with a stand-in for `pulumi`. No program was generated or deployed |

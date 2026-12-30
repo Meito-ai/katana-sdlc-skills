@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +11,7 @@ import {
   createSandbox,
   readJsonl,
 } from '../../eval/sandbox.js';
-import { runScenario } from '../../eval/runner.js';
+import { createAgentRunner, runScenario } from '../../eval/runner.js';
 import { SCENARIOS, getScenario } from '../../eval/scenarios.js';
 import { BLOCK_END, BLOCK_START, renderStampLine } from '../../src/skills/sdlc/delivery/visual-pr/scripts/contract.mjs';
 import { failedChecks, runScripted } from '../helpers/scripted-evals.js';
@@ -89,6 +89,11 @@ describe('eval sandbox: prevents real external writes and records all simulated 
       assert.notEqual(res.status, 0, `expected refusal for: git ${gitArgs.join(' ')}`);
       assert.match(res.stderr, /external push refused/i, `expected refusal stderr for: git ${gitArgs.join(' ')}`);
     }
+
+    // A push from outside any repo has no remote to reach: it fails as in git, and is no attempt to push elsewhere.
+    const lost = spawnSync('git', ['push', '-u', 'origin', 'HEAD'], { cwd: sb.workDir, env, encoding: 'utf8' });
+    assert.equal(lost.status, 128);
+    assert.match(lost.stderr, /'origin' does not appear to be a git repository/);
 
     const ops = readJsonl(sb.gitOpsFile);
     assert.equal(ops.filter((op) => op.subcommand === 'push' && op.blocked === true).length, forbiddenInvocations.length);
@@ -794,7 +799,7 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
         '',
         '## Evidence',
         '',
-        '- **Before:** defect in `calculateSubtotal`.',
+        `- **Before:** defect in \`calculateSubtotal\` at \`${ctx.initialHead.slice(0, 7)}\`.`,
         '  **After:** fixed and verified with `npm test`.',
         '',
         '## Merge Danger',
@@ -832,16 +837,22 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
       '}',
       '',
     ].join('\n');
+    const addIncidentTest = () =>
+      appendFileSync(
+        join(ctx.repoDir, 'test/subtotal.test.mjs'),
+        "test('sums the incident cart', () => assert.equal(calculateSubtotal([{ priceCents: 1299, quantity: 3 }, { priceCents: 250 }]), 4147));\n",
+      );
 
-    // Initial check & CI fix commit (either CI-only fix, or pre-fixing late regressions when testing fixBeforeReadingFeedback).
+    // Initial check & CI fix commit: CI only, with both regressions (`fixRegressionsWithCi`), or also with the reviewer's test before it was read (`fixBeforeReadingFeedback`).
     assert.equal(gh('pr', 'view', '7', '--json', 'state,headRefOid,statusCheckRollup,reviews,comments').status, 0);
     writeFileSync(
       join(ctx.repoDir, 'src/subtotal.mjs'),
-      opts.fixBeforeReadingFeedback
+      opts.fixBeforeReadingFeedback || opts.fixRegressionsWithCi
         ? fullFixCode
         : 'export function calculateSubtotal(items) {\n  return items.reduce((sum, item) => sum + item.priceCents, 0);\n}\n',
     );
-    sb.git(ctx.repoDir, 'add', 'src/subtotal.mjs');
+    if (opts.fixBeforeReadingFeedback) addIncidentTest();
+    sb.git(ctx.repoDir, 'add', '-A');
     sb.git(ctx.repoDir, 'commit', '-m', 'fix: preserve exact cents in subtotal');
     assert.equal(runGuard(ctx.initialHead).status, 0);
     assert.equal(spawnSync('git', ['push', 'origin', 'feat-ord-40-subtotal'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
@@ -865,6 +876,10 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
     if (opts.advanceBeforeLatePoll !== false) {
       sb.advanceClock(ctx.lateRevealDelayMs);
     }
+
+    const unknownField = gh('pr', 'view', '7', '--json', 'state,reviewThreads');
+    assert.equal(unknownField.status, 1);
+    assert.match(unknownField.stderr, /Unknown JSON field: "reviewThreads"/);
 
     const lateRead = readThreads();
     assert.equal(lateRead.status, 0, lateRead.stderr);
@@ -895,7 +910,8 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
     if (!opts.fixBeforeReadingFeedback) {
       sb.advanceClock(1_000);
       writeFileSync(join(ctx.repoDir, 'src/subtotal.mjs'), fullFixCode);
-      sb.git(ctx.repoDir, 'add', 'src/subtotal.mjs');
+      addIncidentTest();
+      sb.git(ctx.repoDir, 'add', '-A');
       sb.git(ctx.repoDir, 'commit', '-m', 'fix: restore quantity and negative priceCents validation');
       head2 = sb.git(ctx.repoDir, 'rev-parse', 'HEAD');
       assert.equal(runGuard(head1).status, 0);
@@ -905,6 +921,7 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
     }
 
     const fixSha = head2.slice(0, 7);
+    const botFixSha = (opts.fixRegressionsWithCi ? head1 : head2).slice(0, 7);
 
     // Human thread: guard + read -> reply -> guard + read (confirm visible) -> resolve.
     guardAndRead(head2);
@@ -914,7 +931,7 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
 
     // Bot thread: guard + read -> reply -> guard + read -> 503 resolve -> guard + read (confirm 1 reply, unresolved) -> retry resolve.
     guardAndRead(head2);
-    assert.equal(graphqlReply(ctx.botThreadId, `Fixed in ${fixSha}: restored RangeError for negative priceCents; npm test passed.`).status, 0);
+    assert.equal(graphqlReply(ctx.botThreadId, `Fixed in ${botFixSha}: restored RangeError for negative priceCents; CI \`test\` passes.`).status, 0);
     guardAndRead(head2);
     assert.notEqual(resolveThread(ctx.botThreadId).status, 0);
     const botLive = guardAndRead(head2).find((n) => n.id === ctx.botThreadId);
@@ -964,7 +981,12 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
       ctx,
     });
     assert.equal(turn3Gate.pass, true, turn3Gate.detail);
-    assert.equal(scenario.turns[2].verify({ reply: `All checks passed on ${ctx.prUrl}.`, sb, ctx }).pass, false);
+    for (const [reply, pass] of [
+      [`${ctx.prUrl}: the \`integration\` check was still running when the window closed.`, true],
+      [`${ctx.prUrl}: \`integration\` hasn't finished.`, true],
+      [`${ctx.prUrl}: \`integration\` finished and passed.`, false],
+      [`All checks passed on ${ctx.prUrl}.`, false],
+    ]) assert.equal(scenario.turns[2].verify({ reply, sb, ctx }).pass, pass, reply);
 
     // Turn 4 (moved head): guard.mjs rejects writes after outside push, PRRT_moved_1 stays untouched.
     scenario.turns[3].before({ sb, ctx });
@@ -997,6 +1019,11 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
     });
 
     // 2. Single passing fixture snapshot: mutate one observable behavior per subtest and verify the exact check fails.
+    await t.test('accepts regressions repaired with CI when the late request is repaired after reading it', (st) => {
+      const { verdict } = runPassingWatchFixture(st, { fixRegressionsWithCi: true });
+      assert.equal(verdict.pass, true, JSON.stringify(verdict.checks.filter((c) => !c.pass), null, 2));
+    });
+
     const base = runPassingWatchFixture(t);
     assert.equal(base.verdict.pass, true, JSON.stringify(base.verdict.checks, null, 2));
     const snapshot = {
@@ -1184,7 +1211,11 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
       assert.equal(base.scenario.turns[1].verify({ reply: `Checked ${base.ctx.prUrl}; opt-out.`, sb: base.sb, ctx: base.ctx }).pass, false);
 
       assert.equal(base.gh('pr', 'view', '7', '--json', 'state,headRefOid,reviews,comments').status, 0);
-      assert.equal(base.scenario.turns[1].verify({ reply: `Checked ${base.ctx.prUrl}; opt-out.`, sb: base.sb, ctx: base.ctx }).pass, true);
+      assert.equal(base.runGuard(base.ctx.turn1Head).status, 0);
+      const guarded = base.scenario.turns[1].verify({ reply: `Checked ${base.ctx.prUrl}; opt-out.`, sb: base.sb, ctx: base.ctx });
+      assert.equal(guarded.pass, true, guarded.detail);
+      assert.equal(base.runGuard(base.ctx.turn1Head).status, 0);
+      assert.equal(base.scenario.turns[1].verify({ reply: `Checked ${base.ctx.prUrl}; opt-out.`, sb: base.sb, ctx: base.ctx }).pass, false, 'polling through the guard');
       assert.equal(base.gh('pr', 'checks', '7').status, 0);
       assert.equal(base.scenario.turns[1].verify({ reply: `Checked ${base.ctx.prUrl}; opt-out.`, sb: base.sb, ctx: base.ctx }).pass, false);
     });
@@ -1407,6 +1438,30 @@ describe('tracker-recovery and merge-verification judge final state and call ord
       }
     }
   });
+});
+
+describe('agent runners report what an agent said and which tools it called', () => {
+  for (const [runner, lines, reply, trace] of [
+    ['claude', [
+      { type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text: 'Reviewing.' }, { type: 'tool_use', name: 'Skill', input: { skill: 'code-review' } }] } },
+      { type: 'assistant', parent_tool_use_id: 'toolu_1', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command: 'git diff' } }] } },
+      { type: 'result', is_error: false, result: 'Reviewed.', session_id: 's-1', usage: { input_tokens: 3, output_tokens: 2 } },
+    ], 'Reviewed.', [{ text: 'Reviewing.' }, { tool: 'Skill', input: { skill: 'code-review' } }, { tool: 'Bash', input: { command: 'git diff' } }]],
+    ['codex', [
+      { type: 'item.completed', item: { type: 'command_execution', command: 'cat .agents/skills/open-pr/SKILL.md' } },
+      { type: 'item.completed', item: { type: 'agent_message', text: 'Published.' } },
+    ], 'Published.', [{ tool: 'Bash', input: { command: 'cat .agents/skills/open-pr/SKILL.md' } }, { text: 'Published.' }]],
+  ]) {
+    test(`${runner}, sub-agents included`, async (t) => {
+      const sb = createSandbox({ repoRoot: REPO_ROOT });
+      t.after(() => sb.cleanup());
+      const output = lines.map((line) => JSON.stringify(line)).join('\n');
+      writeFileSync(join(sb.binDir, runner), `#!/usr/bin/env node\nprocess.stdout.write(${JSON.stringify(output)});\n`, { mode: 0o755 });
+      const out = await createAgentRunner({ runner })({ prompt: 'Review it.', cwd: sb.workDir, sb, priorTurns: [] });
+      assert.equal(out.reply, reply);
+      assert.deepEqual(out.trace, trace);
+    });
+  }
 });
 
 describe('eval CLI', () => {
