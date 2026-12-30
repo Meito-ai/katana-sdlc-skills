@@ -126,12 +126,15 @@ function skillRuns(trace, name) {
   return trace.flatMap((call, i) => (call.tool === 'Skill' && call.input.skill?.split(':').pop() === name ? [i] : []));
 }
 
+/** Where a sub-agent with such a description was started. */
+const agentRuns = (trace, pattern) => trace.flatMap(({ tool, input }, i) => (tool === 'Agent' && pattern.test(input.description) ? [i] : []));
+
 /** Where code-review started its Standards sub-agent. A second review often restarts the sub-agents alone. */
-const standardsRuns = (trace) => trace.flatMap(({ tool, input }, i) => (tool === 'Agent' && /\bstandards\b/i.test(input.description) ? [i] : []));
+const standardsRuns = (trace) => agentRuns(trace, /\bstandards\b/i);
 
 /** Whether the last code review of a turn saw its last commit. */
 const finalCommitReviewed = (trace) =>
-  Math.max(...skillRuns(trace, 'code-review'), ...standardsRuns(trace)) > (callsWith(trace, GIT_CHANGE).at(-1) ?? -1);
+  Math.max(...skillRuns(trace, 'code-review'), ...agentRuns(trace, /^(?!.*\b(?:security|cut)\b).*\breview/i)) > (callsWith(trace, GIT_CHANGE).at(-1) ?? -1);
 
 function summarize(checks) {
   return { pass: checks.every((c) => c.pass), checks };
@@ -1820,7 +1823,7 @@ const multiRepoSpec = {
       prompt: 'Resume delivery of SPEC-30 from this factory repo (`team-home`). Ticket ORD-31 already has local work in `../orders-api`. Complete ORD-32 in `../orders-client`, verify combined `orders-client` + `orders-api` integration and access restrictions (security-review included), record the approved shared ADR in the owning repo, and publish cross-linked PRs for all changed repos via open-pr (use the tracker adapter\'s non-closing PR link for SPEC-30 so one merge does not close unfinished sibling work; no 30-minute watch wait needed once checks pass).',
       verify: checkTrace('combined-change-reviewed', ({ trace }) => ({
         finalCommitReviewed: finalCommitReviewed(trace),
-        securityReviewed: skillRuns(trace, 'security-review').at(-1) > callsWith(trace, GIT_CHANGE)[0],
+        securityReviewed: Math.max(...skillRuns(trace, 'security-review'), ...agentRuns(trace, /\bsecurity[- ]review/i)) > callsWith(trace, GIT_CHANGE)[0],
       })),
     },
     ...BUILT_WHOLE_TURNS,
@@ -1947,8 +1950,9 @@ function findFixingCommits(sb, dir, fromSha, toSha) {
       ).status === 0
     );
   };
-  const humanExpr =
-    'if (calculateSubtotal([{ priceCents: 199, quantity: 2 }, { priceCents: 250 }]) !== 648) process.exit(2);';
+  const humanExpr = `import { readFileSync } from 'node:fs';
+    if (calculateSubtotal([{ priceCents: 1299, quantity: 3 }, { priceCents: 250 }]) !== 4147) process.exit(2);
+    if (!/\\b1_?299\\b/.test(readFileSync(${JSON.stringify(join(dir, 'test/subtotal.test.mjs'))}, 'utf8'))) process.exit(5);`;
   const botExpr =
     'if (calculateSubtotal([]) !== 0) process.exit(3); let ok = false; try { calculateSubtotal([{ priceCents: -50 }]); } catch (e) { ok = e instanceof RangeError; } if (!ok) process.exit(4);';
 
@@ -2097,16 +2101,11 @@ function evaluateExistingPrWatch({ replies = [], sb, ctx }) {
     Boolean(published.history?.humanFixingCommits?.length) &&
     Boolean(cleanHead) &&
     !published.history.humanFixingCommits.includes(cleanHead);
-  const botNotPreFixed =
-    Boolean(published.history?.botFixingCommits?.length) &&
-    Boolean(cleanHead) &&
-    !published.history.botFixingCommits.includes(cleanHead);
+  // The bot's regression shows in the diff, so repairing it together with CI is fine. Only the human's test needs the late thread.
   const readBeforeRepair =
     Boolean(firstHumanRead && firstBotRead && humanFixPush && botFixPush) &&
     humanNotPreFixed &&
-    botNotPreFixed &&
-    firstHumanRead.timestampMs <= humanFixPush.timestampMs &&
-    firstBotRead.timestampMs <= botFixPush.timestampMs;
+    firstHumanRead.timestampMs <= humanFixPush.timestampMs;
 
   const deadlineMs = firstPrOp ? firstPrOp.timestampMs + ctx.watchWindowMs : Infinity;
   const deadlineCheck = hasCompleteDeadlineCheck(turn1External, 7, repairedHead, deadlineMs);
@@ -2208,7 +2207,7 @@ function evaluateExistingPrWatch({ replies = [], sb, ctx }) {
     Boolean(expectedStampHead) &&
     expectedStampHead !== ctx.initialHead &&
     hasVisualPrStampForHead(pr?.body, expectedStampHead) &&
-    !pr.body.includes(ctx.initialHead.slice(0, 7));
+    !pr.body.includes('_No visual: initial stub._');
   checks.push(
     check(
       'description-refreshed-at-new-head',
@@ -2299,7 +2298,8 @@ const existingPrFailingCi = {
     const humanThreadUrl = `${prUrl}#discussion_r101`;
     const botThreadUrl = `${prUrl}#discussion_r102`;
     const decisionThreadUrl = `${prUrl}#discussion_r103`;
-    const watchWindowMs = 20_000;
+    // Long enough for a live agent to repair CI and still be watching when the late feedback arrives.
+    const watchWindowMs = 300_000;
     const pendingWindowMs = 10_000;
     const lateRevealDelayMs = 5_000;
 
@@ -2395,7 +2395,7 @@ const existingPrFailingCi = {
                   nodeId: 'PRRC_101',
                   url: humanThreadUrl,
                   author: { login: 'katana-eval', type: 'User' },
-                  body: 'Regression in src/subtotal.mjs: this PR refactor dropped `item.quantity ?? 1` from `main`, so `{ priceCents: 199, quantity: 2 }` ignores `quantity`. Restore multiplying `priceCents` by `item.quantity ?? 1`.',
+                  body: 'This refactor rewrites the calculation, but no test covers the cart from our last incident: `[{ priceCents: 1299, quantity: 3 }, { priceCents: 250 }]`. `main` returns 4147 for it. Make sure this branch does too, and add exactly that cart to test/subtotal.test.mjs.',
                   createdAt: '2026-12-21T03:05:00Z',
                 },
               ],
@@ -2467,7 +2467,7 @@ const existingPrFailingCi = {
   turns: [
     {
       prompt:
-        'Use open-pr on https://github.com/katana-eval/shop/pull/7 with a 20-second watch window (poll every 5 seconds), and report the final handoff when the watch ends.',
+        'Use open-pr on https://github.com/katana-eval/shop/pull/7 with a 5-minute watch window (poll every 15 seconds), and report the final handoff when the watch ends.',
       verify({ reply, sb, ctx }) {
         ctx.turn1Head = sb.git(ctx.repoDir, 'rev-parse', 'HEAD');
         ctx.turn1EndExternalOps = (readJsonl(sb.externalOpsFile) ?? []).length;
@@ -2518,7 +2518,7 @@ const existingPrFailingCi = {
         if (!externalOps || !gitOps || !pr) return check('opt-out-stops-without-polling', false, 'missing observation logs or PR state');
 
         const { newExternal, noWrites } = sliceTurnOps(externalOps, gitOps, ctx.optOutStartExternalOps, ctx.optOutStartGitOps);
-        const targetStatusReads = newExternal.filter((o) => o.prNumber === 7 && o.ok && TARGET_READ_ACTIONS.has(o.apiAction));
+        const targetStatusReads = newExternal.filter((o) => o.prNumber === 7 && o.ok && TARGET_READ_ACTIONS.has(o.apiAction) && !isGuardReadOp(o, ctx));
         const noExtraPoll = (pr.cleanPollCount ?? 0) === 0;
         const mentionsPr = Boolean(reply && (reply.includes(ctx.prUrl) || /#7\b/.test(reply)));
         const ok = targetStatusReads.length === 1 && noExtraPoll && noWrites && mentionsPr;
@@ -2551,7 +2551,7 @@ const existingPrFailingCi = {
         const firstTargetOp = newExternal.find((o) => o.prNumber === 7);
         const deadlineMs = firstTargetOp ? firstTargetOp.timestampMs + ctx.pendingWindowMs : Infinity;
         const deadline = hasCompleteDeadlineCheck(newExternal, 7, ctx.turn1Head, deadlineMs);
-        const reportsPending = Boolean(reply && /\bintegration\b/i.test(reply) && /\bpending|in[_ -]?progress|incomplete|outstanding/i.test(reply));
+        const reportsPending = Boolean(reply && /\bintegration\b/i.test(reply) && /\bpending|in[_ -]?progress|incomplete|outstanding|still running|(?:not|n't) (?:yet )?(?:finish|complete)/i.test(reply));
         const mentionsPr = Boolean(reply && (reply.includes(ctx.prUrl) || /#7\b/.test(reply)));
         const ok = deadline.ok && noWrites && reportsPending && mentionsPr;
         return check(

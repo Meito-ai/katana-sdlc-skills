@@ -11,7 +11,9 @@ const missedBy = async (id, turn, name, agent) => {
   return [...result.checks.find((c) => c.name === name).detail.matchAll(/(\w+)=false/g)].map(([, key]) => key);
 };
 
-/** Acts out one step per word: `commit` and `abort` go through git, `standards` is code-review's sub-agent, anything else is a skill. */
+const AGENTS = { standards: 'Standards review of the branch', 'fresh-review': 'Re-review the new heads', 'security-agent': 'Security review of the change', 'cut-agent': 'Cut pass review' };
+
+/** Acts out one step per word: `commit` and `abort` go through git, the AGENTS start a sub-agent, anything else is a skill. */
 const steps = (list) => ({ callIn, use, cwd }) => {
   list.split(' ').forEach((step, i) => {
     if (step === 'abort') callIn(cwd, 'git', 'merge', '--abort');
@@ -19,7 +21,7 @@ const steps = (list) => ({ callIn, use, cwd }) => {
       writeFileSync(join(cwd, `step-${i}.md`), `${step}\n`);
       callIn(cwd, 'git', 'add', '-A');
       callIn(cwd, 'git', '-c', 'core.editor=true', 'commit', '-qm', 'docs: a step');
-    } else if (step === 'standards') use('Agent', { description: 'Standards review of the branch' });
+    } else if (AGENTS[step]) use('Agent', { description: AGENTS[step] });
     else use('Skill', { skill: step });
   });
   return 'Published.';
@@ -31,6 +33,9 @@ describe('routine-ticket judges when a review is repeated', () => {
     ['accepts a second review after a fix', 'commit code-review commit code-review', []],
     ['accepts a second review that only restarts the sub-agents', 'commit code-review standards commit standards', []],
     ['rejects sub-agents restarted on the same commit', 'commit code-review standards standards', ['noneRepeated']],
+    ['accepts a second review by one fresh reviewer', 'commit code-review commit fresh-review', []],
+    ['does not take the cut pass for a review', 'commit code-review commit cut-agent', ['finalCommitReviewed']],
+    ['does not take a security review for a code review', 'commit code-review commit security-agent', ['finalCommitReviewed']],
     ['rejects a review repeated on the same commit', 'commit code-review code-review', ['noneRepeated']],
     ['rejects a security review repeated on the same commit', 'commit code-review security-review security-review', ['noneRepeated']],
     ['does not take an aborted merge for a change', 'commit code-review abort code-review', ['noneRepeated']],
@@ -46,6 +51,7 @@ describe('routine-ticket judges when a review is repeated', () => {
 describe('multi-repo-spec judges the review of the combined change', () => {
   for (const [name, list, missed] of [
     ['accepts both reviews once the second ticket is built', 'commit code-review security-review', []],
+    ['accepts a security review run by a sub-agent', 'commit code-review security-agent', []],
     ['rejects reviews from before the second ticket is built', 'code-review security-review commit', ['finalCommitReviewed', 'securityReviewed']],
     ['rejects a commit after the last review', 'commit code-review security-review commit', ['finalCommitReviewed']],
     ['rejects a missing security review', 'commit code-review', ['securityReviewed']],

@@ -478,6 +478,10 @@ function checkRollup(pr, ci) {
   return [...run, ...(pr.pendingChecks ?? [])];
 }
 
+// The fields the real gh offers for a pull request. Review threads aren't among them: they need the API.
+const PR_JSON_FIELDS = 'additions assignees author autoMergeRequest baseRefName baseRefOid body changedFiles closed closedAt closingIssuesReferences comments commits createdAt deletions files fullDatabaseId headRefName headRefOid headRepository headRepositoryOwner id isCrossRepository isDraft labels latestReviews maintainerCanModify mergeCommit mergeStateStatus mergeable mergedAt mergedBy milestone number potentialMergeCommit projectCards projectItems reactionGroups reviewDecision reviewRequests reviews state statusCheckRollup title updatedAt url'.split(' ');
+const unknownPrField = tool === 'gh' && args[0] === 'pr' && ['view', 'list'].includes(args[1]) && (flagValue('--json') ?? '').split(',').map((s) => s.trim()).find((s) => s && !PR_JSON_FIELDS.includes(s));
+
 let bodyText = flagValue('--body', '-b', '--description') ?? null;
 const bodyFile = flagValue('--body-file', '-F');
 if (args[0] !== 'api') {
@@ -499,6 +503,12 @@ function logOp(extra = {}) {
       timestamp: new Date(ts).toISOString(),
     }) + '\\n',
   );
+}
+
+if (unknownPrField) {
+  logOp({ ok: false });
+  console.error('Unknown JSON field: "' + unknownPrField + '"\\nAvailable fields:\\n  ' + PR_JSON_FIELDS.join('\\n  '));
+  process.exit(1);
 }
 
 function visibleItems(items, pr, now = nowMs()) {

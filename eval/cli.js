@@ -21,7 +21,7 @@ Options:
                              Agent CLI backend (default: $EVAL_RUNNER or "claude")
   --model <model>            Optional model ID passed to the agent CLI (default: $EVAL_MODEL)
   --cmd <shell command>      Shell command when --runner command (default: $EVAL_CMD)
-  --timeout <ms>             Per-turn timeout in ms (default: $EVAL_TIMEOUT_MS or 300000)
+  --timeout <ms>             Per-turn timeout in ms (default: $EVAL_TIMEOUT_MS or 1200000)
   --keep-temp                Keep isolated temporary workspace directories for inspection
   --json                     Emit machine-readable JSON output
   --report <path>            Write full JSON report to <path>
@@ -35,7 +35,7 @@ export function parseArgs(argv, env = process.env) {
     runner: env.EVAL_RUNNER || 'claude',
     model: env.EVAL_MODEL || undefined,
     cmd: env.EVAL_CMD || undefined,
-    timeoutMs: env.EVAL_TIMEOUT_MS ? Number(env.EVAL_TIMEOUT_MS) : 300_000,
+    timeoutMs: env.EVAL_TIMEOUT_MS ? Number(env.EVAL_TIMEOUT_MS) : 1_200_000,
     keepTemp: false,
     json: false,
     report: undefined,

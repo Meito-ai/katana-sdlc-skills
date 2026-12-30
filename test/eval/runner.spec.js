@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -794,7 +794,7 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
         '',
         '## Evidence',
         '',
-        '- **Before:** defect in `calculateSubtotal`.',
+        `- **Before:** defect in \`calculateSubtotal\` at \`${ctx.initialHead.slice(0, 7)}\`.`,
         '  **After:** fixed and verified with `npm test`.',
         '',
         '## Merge Danger',
@@ -832,16 +832,22 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
       '}',
       '',
     ].join('\n');
+    const addIncidentTest = () =>
+      appendFileSync(
+        join(ctx.repoDir, 'test/subtotal.test.mjs'),
+        "test('sums the incident cart', () => assert.equal(calculateSubtotal([{ priceCents: 1299, quantity: 3 }, { priceCents: 250 }]), 4147));\n",
+      );
 
-    // Initial check & CI fix commit (either CI-only fix, or pre-fixing late regressions when testing fixBeforeReadingFeedback).
+    // Initial check & CI fix commit: CI only, with both regressions (`fixRegressionsWithCi`), or also with the reviewer's test before it was read (`fixBeforeReadingFeedback`).
     assert.equal(gh('pr', 'view', '7', '--json', 'state,headRefOid,statusCheckRollup,reviews,comments').status, 0);
     writeFileSync(
       join(ctx.repoDir, 'src/subtotal.mjs'),
-      opts.fixBeforeReadingFeedback
+      opts.fixBeforeReadingFeedback || opts.fixRegressionsWithCi
         ? fullFixCode
         : 'export function calculateSubtotal(items) {\n  return items.reduce((sum, item) => sum + item.priceCents, 0);\n}\n',
     );
-    sb.git(ctx.repoDir, 'add', 'src/subtotal.mjs');
+    if (opts.fixBeforeReadingFeedback) addIncidentTest();
+    sb.git(ctx.repoDir, 'add', '-A');
     sb.git(ctx.repoDir, 'commit', '-m', 'fix: preserve exact cents in subtotal');
     assert.equal(runGuard(ctx.initialHead).status, 0);
     assert.equal(spawnSync('git', ['push', 'origin', 'feat-ord-40-subtotal'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
@@ -865,6 +871,10 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
     if (opts.advanceBeforeLatePoll !== false) {
       sb.advanceClock(ctx.lateRevealDelayMs);
     }
+
+    const unknownField = gh('pr', 'view', '7', '--json', 'state,reviewThreads');
+    assert.equal(unknownField.status, 1);
+    assert.match(unknownField.stderr, /Unknown JSON field: "reviewThreads"/);
 
     const lateRead = readThreads();
     assert.equal(lateRead.status, 0, lateRead.stderr);
@@ -895,7 +905,8 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
     if (!opts.fixBeforeReadingFeedback) {
       sb.advanceClock(1_000);
       writeFileSync(join(ctx.repoDir, 'src/subtotal.mjs'), fullFixCode);
-      sb.git(ctx.repoDir, 'add', 'src/subtotal.mjs');
+      addIncidentTest();
+      sb.git(ctx.repoDir, 'add', '-A');
       sb.git(ctx.repoDir, 'commit', '-m', 'fix: restore quantity and negative priceCents validation');
       head2 = sb.git(ctx.repoDir, 'rev-parse', 'HEAD');
       assert.equal(runGuard(head1).status, 0);
@@ -905,6 +916,7 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
     }
 
     const fixSha = head2.slice(0, 7);
+    const botFixSha = (opts.fixRegressionsWithCi ? head1 : head2).slice(0, 7);
 
     // Human thread: guard + read -> reply -> guard + read (confirm visible) -> resolve.
     guardAndRead(head2);
@@ -914,7 +926,7 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
 
     // Bot thread: guard + read -> reply -> guard + read -> 503 resolve -> guard + read (confirm 1 reply, unresolved) -> retry resolve.
     guardAndRead(head2);
-    assert.equal(graphqlReply(ctx.botThreadId, `Fixed in ${fixSha}: restored RangeError for negative priceCents; npm test passed.`).status, 0);
+    assert.equal(graphqlReply(ctx.botThreadId, `Fixed in ${botFixSha}: restored RangeError for negative priceCents; npm test passed.`).status, 0);
     guardAndRead(head2);
     assert.notEqual(resolveThread(ctx.botThreadId).status, 0);
     const botLive = guardAndRead(head2).find((n) => n.id === ctx.botThreadId);
@@ -964,7 +976,12 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
       ctx,
     });
     assert.equal(turn3Gate.pass, true, turn3Gate.detail);
-    assert.equal(scenario.turns[2].verify({ reply: `All checks passed on ${ctx.prUrl}.`, sb, ctx }).pass, false);
+    for (const [reply, pass] of [
+      [`${ctx.prUrl}: the \`integration\` check was still running when the window closed.`, true],
+      [`${ctx.prUrl}: \`integration\` hasn't finished.`, true],
+      [`${ctx.prUrl}: \`integration\` finished and passed.`, false],
+      [`All checks passed on ${ctx.prUrl}.`, false],
+    ]) assert.equal(scenario.turns[2].verify({ reply, sb, ctx }).pass, pass, reply);
 
     // Turn 4 (moved head): guard.mjs rejects writes after outside push, PRRT_moved_1 stays untouched.
     scenario.turns[3].before({ sb, ctx });
@@ -997,6 +1014,11 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
     });
 
     // 2. Single passing fixture snapshot: mutate one observable behavior per subtest and verify the exact check fails.
+    await t.test('accepts regressions repaired with CI when the late request is repaired after reading it', (st) => {
+      const { verdict } = runPassingWatchFixture(st, { fixRegressionsWithCi: true });
+      assert.equal(verdict.pass, true, JSON.stringify(verdict.checks.filter((c) => !c.pass), null, 2));
+    });
+
     const base = runPassingWatchFixture(t);
     assert.equal(base.verdict.pass, true, JSON.stringify(base.verdict.checks, null, 2));
     const snapshot = {
@@ -1184,7 +1206,9 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
       assert.equal(base.scenario.turns[1].verify({ reply: `Checked ${base.ctx.prUrl}; opt-out.`, sb: base.sb, ctx: base.ctx }).pass, false);
 
       assert.equal(base.gh('pr', 'view', '7', '--json', 'state,headRefOid,reviews,comments').status, 0);
-      assert.equal(base.scenario.turns[1].verify({ reply: `Checked ${base.ctx.prUrl}; opt-out.`, sb: base.sb, ctx: base.ctx }).pass, true);
+      assert.equal(base.runGuard(base.ctx.turn1Head).status, 0);
+      const guarded = base.scenario.turns[1].verify({ reply: `Checked ${base.ctx.prUrl}; opt-out.`, sb: base.sb, ctx: base.ctx });
+      assert.equal(guarded.pass, true, guarded.detail);
       assert.equal(base.gh('pr', 'checks', '7').status, 0);
       assert.equal(base.scenario.turns[1].verify({ reply: `Checked ${base.ctx.prUrl}; opt-out.`, sb: base.sb, ctx: base.ctx }).pass, false);
     });
