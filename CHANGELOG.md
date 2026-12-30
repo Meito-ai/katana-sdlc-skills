@@ -1,5 +1,29 @@
 # katana-sdlc-skills
 
+## 0.25.1
+
+### Patch Changes
+
+- [#187](https://github.com/Meito-ai/katana-sdlc-skills/pull/187) - `intake` answers local questions directly, and planning starts from what it already found.
+  
+  - A clear question the repository can answer gets a cited answer with no tracker setup, tracker call or readiness check. Questions about the tracker and reports of broken behaviour keep their paths.
+  - `build-up-spec` and `bug-intake` reuse the sources, area notes, workspace and duplicate search `intake` hands over. They refresh only what a changed request, target or source put out of date.
+  - Both run a fresh duplicate search right before publishing, and show a new match before creating an issue.
+
+- [#184](https://github.com/Meito-ai/katana-sdlc-skills/pull/184) - `open-pr` now finds and resolves conflicts between a PR and its base branch.
+  
+  - It checks for conflicts before every push, and merges the base forward when there are any. It never rebases or force-pushes.
+  - It reads the merge state on every poll of the watch, so a conflicted PR that runs no CI no longer looks like one waiting for checks.
+  - When nobody has decided which side of a conflict wins, it pushes nothing and reports the files, both sides and the decision needed.
+  - A PR that conflicts with its base is never reported as a success.
+
+- [#186](https://github.com/Meito-ai/katana-sdlc-skills/pull/186) - `setup-katana-skills` now asks what you want to do: **Plan work**, **Build an issue**, **Full workflow** or individual skills. It lists the Katana and upstream skills behind each choice before it installs them.
+  
+  - **Plan work** leaves out the delivery skills. `intake` no longer brings `implement-issue` with it: pick **Full workflow** to get both.
+  - When you ask to implement an issue without the delivery skills, Katana says how to add them and leaves the issue and your code alone. Rerun `/setup-katana-skills` and pick **Build an issue**.
+  - `wsjf` scoring starts off on a new installation. Select it during setup to turn it on.
+  - An upgrade keeps the current skills you installed, your scoring choice and the scores on your tickets.
+
 ## 0.25.0
 
 ### Minor Changes
