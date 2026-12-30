@@ -20,10 +20,19 @@ Ask nothing during triage itself: when goal or kind is ambiguous, choose the bes
 
 - **`survey-area`**, **`check-ready`**, and **`issue-tracker`** (operations named in bold below).
 - **In a factory repo** (`<!-- factory-repo:start -->` in `AGENTS.md`): **`resolve-workspace`**.
-- **Downstream skills by route**: `bug-intake`, `build-up-spec`, `slice-spec`, and `implement-issue`
-  (checked before starting the downstream workflow).
+- **Downstream skills by route**: `bug-intake`, `build-up-spec`, and `slice-spec`.
+- **When installed:** `implement-issue`.
 
-## 1. Gather context
+## 1. Answer a local question
+
+When the input is a clear, read-only question the repository can answer ("Where is the CSV parser?"), follow
+[answer.md](answer.md) now and stop, with no tracker call, configuration question, readiness check or write. In
+a factory repo, `resolve-workspace` finds the checkout.
+
+Go on to step 2 for a tracker item or a question about one, for broken behaviour even when asked as a question
+("Why does the export drop orders?"), and for anything that could mean a change, diagnosis or estimate.
+
+## 2. Gather context
 
 Resolve the tracker adapter per [issue-tracker](../issue-tracker/SKILL.md). Read the request and its
 origin:
@@ -38,13 +47,14 @@ points, else `docs/`). In a factory repo, run `resolve-workspace` to map affecte
 checkouts (taking its recommended role provisionally if a target is open).
 
 Run `survey-area` to inspect relevant code, tests, glossary terms, and prior decisions. **Search**
-the tracker (in `Backlog:` or across targets) for open or closed items tracking the same work,
-excluding the item itself. If the tracker is unreachable, note that search could not run and continue.
+the tracker (in `Backlog:` or across targets) with at most three sets of terms for open or closed
+items tracking or overlapping the same work and, unless it is a bug, open epics it could belong to, excluding
+the item itself. If the tracker is unreachable, note that search could not run and continue.
 
 Run `check-ready` on the item (with PRD, blockers, and area notes) to see whether it is already
 buildable, blocked, or needs specification/slicing.
 
-## 2. Choose one route
+## 3. Choose one route
 
 Apply the first rule that matches, citing evidence from the request, code, candidates, and readiness:
 
@@ -66,10 +76,11 @@ Apply the first rule that matches, citing evidence from the request, code, candi
 9. **Broken behaviour** (something worked or should work and fails): route to **bug**.
 10. **New feature or change**: route to **feature**.
 
-## 3. Hand off
+## 4. Hand off
 
-Carry the request, sources, area notes, workspace bindings, and any provisional assumptions into
-the handoff:
+Carry the request, sources and versions read, area notes, workspace bindings, any provisional assumptions, and
+the duplicate search (target, terms, matches, whether it finished) into the handoff. Where only the user can
+start the next skill, show these and give its command, to run in this conversation:
 
 - **`answer`**: follow [answer.md](answer.md). If investigation reveals a real change is needed, add
   the findings to the request and re-route once as a change (never loop twice). Otherwise return the
@@ -84,6 +95,7 @@ the handoff:
 - **`ready`**: report the readiness verdict and any blockers, then recommend `implement-issue`
   with the handoff context. Stop here unless the user explicitly asks to proceed with implementation
   in the original request or a follow-up. When they do, run `implement-issue` with the gathered
-  context. Treat ready verdicts and `ready-for-agent` labels as readiness signals only. Worktree
-  creation, workspace registration, dependency installation, and implementation checks belong to
-  authorized pickup.
+  context. If it is not installed, move and change nothing: say that `/setup-katana-skills` adds it with
+  **Build an issue**. Treat ready verdicts and `ready-for-agent` labels as readiness signals only.
+  Worktree creation, workspace registration, dependency installation, and implementation checks
+  belong to authorized pickup.

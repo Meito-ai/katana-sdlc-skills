@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="660" height="676" viewBox="0 0 660 676" role="img" aria-labelledby="title summary">
 <title id="title">How intake routes work that needs planning or delivery</title>
-<desc id="summary">Intake gathers code context, checks readiness, and routes directly to build-up-spec, bug-intake, slice-spec, or implement-issue. An epic recorded as built whole goes straight to implement-issue. Routine design follows existing patterns; only significant decisions require Engineer approval.</desc>
+<desc id="summary">Intake answers a local code question at once. For other requests it gathers code context, checks readiness, and routes directly to build-up-spec, bug-intake, slice-spec, or implement-issue. An epic recorded as built whole goes straight to implement-issue. Routine design follows existing patterns; only significant decisions require Engineer approval.</desc>
 <style>
   text { font-family: Arial, Helvetica, sans-serif; fill: #202833; }
   .canvas { fill: #fff; }

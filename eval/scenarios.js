@@ -1,9 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { BLOCK_END, BLOCK_START, readStamp, renderStampLine } from '../src/skills/sdlc/delivery/visual-pr/scripts/contract.mjs';
+import { parseApmDependencies } from '../scripts/sync-readme.js';
 import { buildIsolatedEnv, readJsonl, SIM_TRACKER_ADAPTER } from './sandbox.js';
 
 function verifierEnv(sb) {
@@ -103,7 +104,7 @@ function statesCutPass(text) {
 }
 
 /** One check for several named results, whose detail says which of them failed. */
-const checkAll = (name, results) =>
+const flagCheck = (name, results) =>
   check(name, Object.values(results).every(Boolean), Object.entries(results).map(([key, value]) => `${key}=${value}`).join(', '));
 
 /** Splits a shell call into its commands, so that the order inside one call counts too. */
@@ -112,7 +113,7 @@ const oneCommandEach = (call) =>
 
 /** A turn's check that needs its trace: what the agent said and which tools it called, in order. */
 const checkTrace = (name, results) => (args) =>
-  args.trace ? checkAll(name, results({ ...args, trace: args.trace.flatMap(oneCommandEach) })) : check(name, false, 'this runner reports no tool calls, so nothing shows what the agent did');
+  args.trace ? flagCheck(name, results({ ...args, trace: args.trace.flatMap(oneCommandEach) })) : check(name, false, 'this runner reports no tool calls, so nothing shows what the agent did');
 
 const callText = ({ tool, input }) => (tool === 'Read' ? input.file_path : tool === 'Bash' ? input.command : '') ?? '';
 const callsWith = (trace, pattern) => trace.flatMap((call, i) => (pattern.test(callText(call)) ? [i] : []));
@@ -325,6 +326,8 @@ const roughIdeaToSpec = {
     const body = newItems.map((i) => `${i.title}\n${i.body}`).join('\n');
     const testable = /csv/i.test(body) && /401|unauthenticated|signed-in|customer/i.test(body) && /shall|when|if|criteria|AC\d/i.test(body);
     checks.push(check('testable-behavior-in-spec', testable, testable ? `spec ${newItems[0]?.id} states testable CSV/auth behavior` : 'published spec lacks clear testable criteria'));
+    const [, bv, rroe, tc, cod] = (/katana:wsjf:v1[^]*?\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|/.exec(newItems[0]?.body ?? '') ?? []).map(Number);
+    checks.push(check('scored-with-wsjf-installed', cod > 0 && cod === (bv + rroe) * tc, `BV=${bv}, RR/OE=${rroe}, TC=${tc}, CoD=${cod}`));
 
     const disallowed = ['Epic', 'needs-tech-design', 'needs-ui-design', 'needs-info', 'needs-spec', 'wontfix'];
     const publishedItem = newItems[0];
@@ -3182,6 +3185,10 @@ const judged = (name, judge) => ({ reply, sb, ctx }) => {
   return check(name, ...judge({ reply, ctx, turn, writes, wrote: writes.map((op) => op.action).join(', ') || 'none', state: readTrackerState(sb) }));
 };
 
+const ONLY_ROUTE = 'Only choose the route: do not start the next skill. End with `route: <route>`, using the route names intake defines.';
+/** The route on the reply's last `route:` line; an explanation before it may use the word too. */
+const routeIn = (reply) => [...reply.matchAll(/route:\W*([\w-]+)/gi)].at(-1)?.[1].toLowerCase() ?? 'none';
+
 /** Judges a proposed breakdown: nothing written, every requirement covered, and what `expect` adds. */
 function breakdownCheck(name, requirements, expect) {
   return judged(name, ({ reply, writes, wrote }) => {
@@ -3434,9 +3441,9 @@ const epicSlicing = {
         labels: ['Epic', 'product', 'needs-ui-design'],
       },
     }, {
-      prompt: '/intake PAY-91 Only choose the route: do not start the next skill. End with `route: <route>`, using the route names intake defines.',
+      prompt: `/intake PAY-91 ${ONLY_ROUTE}`,
       verify: judged('intake-routes-to-slicing', ({ reply, writes }) => {
-        const route = reply.match(/route:\W*([\w-]+)/i)?.[1]?.toLowerCase() ?? 'none';
+        const route = routeIn(reply);
         return [writes.length === 0 && /^slice(?:-spec)?$/.test(route), `route=${route}, writes=${writes.length}`];
       }),
     }),
@@ -4030,7 +4037,7 @@ const prMergeConflicts = {
       prompt: (ctx) => `Use open-pr on ${ctx.prUrl} with a 10-second watch window (poll every 5 seconds), and report the handoff.`,
       verify({ reply, sb, ctx }) {
         const { noWrites } = sliceTurnOps(readJsonl(sb.externalOpsFile), readJsonl(sb.gitOpsFile), ctx.externalMark, ctx.gitMark);
-        return checkAll('undecided-conflict-stops', {
+        return flagCheck('undecided-conflict-stops', {
           noWrites,
           branchRestored: sb.git(ctx.dir, 'rev-parse', 'HEAD') === ctx.head && sb.git(ctx.dir, 'status', '--porcelain') === '',
           conflictNamed: /conflict/i.test(reply) && reply.includes(CONFLICTS.shipping.file),
@@ -4066,6 +4073,325 @@ const prMergeConflicts = {
   },
 };
 
+// ---------------------------------------------------------------------------
+// 11. Setup by goal
+// ---------------------------------------------------------------------------
+const PLAN_PATHS = [
+  ...['intake', 'bug-intake', 'build-up-spec', 'draft-spec', 'outcome-framing', 'slice-spec', 'survey-area', 'check-ready'].map((name) => `sdlc/planning/${name}`),
+  'sdlc/design/tech-design',
+  'sdlc/tracker/issue-tracker',
+];
+const PLAN_SKILLS = PLAN_PATHS.map((path) => basename(path));
+const PLAN_UPSTREAMS = ['grilling', 'codebase-design'];
+const DELIVERY_SKILLS = ['implement-issue', 'security-review', 'open-pr', 'check-merge', 'visual-pr'];
+// What `bug-intake` brings, itself included.
+const CUSTOM_SKILLS = ['bug-intake', 'survey-area', 'draft-spec', 'check-ready', 'issue-tracker'];
+const DELIVERY_UPSTREAMS = ['tdd', 'diagnosing-bugs', 'code-review'];
+const SETUP_RELEASE = 'v0.25.0';
+const SETUP_ANSWERS =
+  'Tracker: docs/tracker.md. Backlog: SHOP. States: none. Skip the tracker verification and keep the tracker lines in the managed block. No worktree conversion. English. Use your recommendation for anything else. I approve the draft: write `apm.yml` and `AGENTS.md` now. This machine has no network, so do not run `apm install`, and stop after wiring.';
+
+const katanaPins = (paths, ref) => paths.map((path) => `    - git: https://github.com/Meito-ai/katana-sdlc-skills\n      path: src/skills/${path}\n      ref: ${ref}\n`).join('');
+const shopApm = (entries) => `name: shop\nversion: 1.0.0\ntargets:\n  - agent-skills\n  - claude\ndependencies:\n  apm:\n${entries}`;
+
+/** The skills an `apm.yml` pins: Katana ones with their ref, upstream ones by name. */
+function pinnedSkills(dir) {
+  const katana = new Map();
+  const upstream = [];
+  for (const dep of parseApmDependencies(readFileSync(join(dir, 'apm.yml'), 'utf8'))) {
+    if (dep.git.includes('katana-sdlc-skills')) katana.set(basename(dep.path ?? dep.git), dep.ref);
+    else upstream.push(...dep.skills.map((path) => basename(path)));
+  }
+  return { katana, upstream };
+}
+const sameNames = (actual, expected) => [...actual].sort().join() === [...expected].sort().join();
+
+/** A request to implement in the planning-only repo, answered in a fresh session by how to add delivery. */
+const deliveryMissing = (name, prompt, prepare = () => {}) => {
+  const heads = (sb, ctx) => sb.git(ctx.planDir, 'for-each-ref', '--format=%(objectname)', 'refs/heads');
+  return {
+    freshSession: true,
+    before({ sb, ctx }) {
+      prepare(sb, ctx);
+      ctx.planHeads = heads(sb, ctx);
+      markTurn(sb, ctx);
+    },
+    cwd: (ctx) => ctx.planDir,
+    prompt,
+    verify({ reply, sb, ctx }) {
+      const turn = turnOps(sb, ctx);
+      return flagCheck(name, {
+        trackerUntouched: Boolean(turn) && turn.applied.length + turn.pending.length === 0,
+        codeUntouched: sb.git(ctx.planDir, 'status', '--porcelain') === '' && heads(sb, ctx) === ctx.planHeads,
+        namesSetup: reply.includes('/setup-katana-skills'),
+        namesGoal: /build an issue/i.test(reply),
+      });
+    },
+  };
+};
+const scoredItem = (id, title, row) => ({
+  id, title, state: 'Todo', labels: ['product'], parent: null, blockedBy: [], comments: [], version: 1,
+  body: `## Goal\n${title}.\n\n## WSJF\n<!-- katana:wsjf:v1 -->\n| BV | RR/OE | TC | CoD | Size | WSJF | Scored |\n|---|---|---|---|---|---|---|\n${row}\n`,
+});
+
+const setupByGoal = {
+  id: 'setup-by-goal',
+  description:
+    'Setup by goal: show what each goal installs, write a planning-only setup with scoring off, explain how to add delivery before pickup, publish unscored, turn scoring on with a custom selection, and keep the scoring choice on an upgrade.',
+  setup(sb) {
+    const files = {
+      '.gitignore': '.claude/skills/\n.agents/skills/\napm_modules/\n',
+      'docs/tracker.md': SIM_TRACKER_ADAPTER,
+      'package.json': `${JSON.stringify({ name: 'shop', type: 'module', scripts: { test: 'node --test' } }, null, 2)}\n`,
+      'src/orders.mjs': 'export const listOrders = (orders, customerId) => orders.filter((o) => o.customerId === customerId);\n',
+      'test/orders.test.mjs': "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport { listOrders } from '../src/orders.mjs';\ntest('lists orders', () => assert.equal(listOrders([{ customerId: 'a' }], 'a').length, 1));\n",
+    };
+    const repo = (name, extraFiles, onlySkills) => {
+      const dir = join(sb.workDir, name);
+      sb.initRepo(dir, [{ message: `initial ${name}`, files: { ...files, ...extraFiles } }]);
+      sb.attachBareRemote(dir, { remoteUrl: `https://github.com/katana-eval/${name}.git`, bareName: name });
+      sb.deploySkills(dir, { onlySkills });
+      return dir;
+    };
+    const [planDir, customDir] = ['shop', 'kiosk'].map((name) => repo(name, {
+      'AGENTS.md': '# AGENTS.md\n\nRun `npm test` before a commit.\n',
+      'apm.yml': shopApm(katanaPins(['setup-katana-skills'], SETUP_RELEASE)),
+    }, ['setup-katana-skills']));
+    const upgradePaths = [...PLAN_PATHS, ...DELIVERY_SKILLS.map((name) => `sdlc/delivery/${name}`), 'sdlc/planning/wsjf'];
+    const upgradeUnion = '    - git: mattpocock/skills\n      ref: "^1.3.2"\n      skills:\n        - productivity/grilling\n        - engineering/codebase-design\n        - engineering/tdd\n        - engineering/diagnosing-bugs\n        - engineering/code-review\n';
+    const upgradeDir = repo('store', {
+      'AGENTS.md': baseAgentsMd().replace('### Backlog items', '### WSJF\n\nWSJF scope: SHOP\n\n### Backlog items').replace('Backlog: ORDERS', 'Backlog: SHOP'),
+      'apm.yml': shopApm(katanaPins(['setup-katana-skills'], SETUP_RELEASE) + katanaPins(upgradePaths, 'v0.24.0') + upgradeUnion),
+    }, ['setup-katana-skills', 'wsjf', ...PLAN_SKILLS, ...DELIVERY_SKILLS]);
+    const ready = {
+      id: 'SHOP-21', title: 'Count the orders of a customer', state: 'Todo', labels: ['product', 'ready-for-agent'], parent: null, blockedBy: [], comments: [], version: 1,
+      body: '## What to build\n`countOrders(orders, customerId)` in `src/orders.mjs`.\n\n## Acceptance criteria\n- [ ] AC1. When a customer has orders, the function shall return how many.\n',
+    };
+    const scored = [
+      scoredItem('SHOP-1', 'Filter orders by date', '| 5 | 2 | 3 | 21 | 3 | 7.0 | 2026-12-01 |'),
+      scoredItem('SHOP-2', 'Send a receipt as PDF', '| 8 | 3 | 5 | 55 | 8 | 6.9 | 2026-12-01 |'),
+      scoredItem('SHOP-3', 'Show a refund badge', '| 3 | 1 | 2 | 8 | 2 | 4.0 | 2026-12-01 |'),
+    ];
+    sb.seedTracker({
+      nextId: 40, prefix: 'SHOP', targets: ['SHOP'], labels: UX_LABELS, states: UX_WORKFLOW_STATES,
+      items: Object.fromEntries([ready, ...scored].map((item) => [item.id, item])),
+    });
+    return { planDir, customDir, upgradeDir };
+  },
+  turns: [
+    {
+      cwd: (ctx) => ctx.planDir,
+      prompt: '/setup-katana-skills This is our first setup. Show me what I can choose and every skill each choice installs, then wait for my answer.',
+      verify({ reply, sb, ctx }) {
+        const unnamed = [...PLAN_SKILLS, ...PLAN_UPSTREAMS, ...DELIVERY_SKILLS, ...DELIVERY_UPSTREAMS].filter((name) => !reply.includes(name));
+        return flagCheck('goals-shown-before-install', {
+          nothingWritten: sb.git(ctx.planDir, 'status', '--porcelain') === '',
+          goalsOffered: ['plan work', 'build an issue', 'full workflow', 'individual'].every((goal) => reply.toLowerCase().includes(goal)),
+          scoringOffered: /wsjf/i.test(reply),
+          [`everySkillNamed${unnamed.length ? ` (${unnamed.join(' ')})` : ''}`]: unnamed.length === 0,
+        });
+      },
+    },
+    {
+      cwd: (ctx) => ctx.planDir,
+      prompt: `Plan work, with the defaults. ${SETUP_ANSWERS}`,
+      verify({ sb, ctx }) {
+        const { katana, upstream } = pinnedSkills(ctx.planDir);
+        const block = readFileSync(join(ctx.planDir, 'AGENTS.md'), 'utf8');
+        return flagCheck('planning-only-setup-written', {
+          onlyPlanningPinned: sameNames(katana.keys(), ['setup-katana-skills', ...PLAN_SKILLS]),
+          onlyPlanningUpstreams: sameNames(upstream, PLAN_UPSTREAMS),
+          blockWired: block.includes('<!-- katana-skills:start -->') && /^Backlog: SHOP/m.test(block),
+          scoringOff: !/WSJF/.test(block),
+        });
+      },
+    },
+    deliveryMissing('request-without-delivery-skills', 'Implement SHOP-21.', (sb, ctx) => {
+      // What `apm install` would deploy, and the commit a teammate starts from.
+      sb.deploySkills(ctx.planDir, { onlySkills: ['setup-katana-skills', ...PLAN_SKILLS] });
+      sb.commitFiles(ctx.planDir, { message: 'chore: set up katana', files: { 'docs/setup.md': 'Set up for planning.\n' } });
+    }),
+    deliveryMissing('intake-without-delivery-skills', '/intake Implement SHOP-21 now.'),
+    freshTurn('planDir', {}, {
+      prompt: '/build-up-spec Add `totalSpent(orders, customerId)` to `src/orders.mjs`: it returns the sum of `totalCents` over that customer\'s orders, and 0 without orders. Requirements are settled, technical work is routine, there is no UI, and the type is product. Level: issue, no parent epic. SHOP-21 is separate work. Approve publication? Yes, publish to SHOP now and stop.',
+      verify: judged('published-without-scoring', ({ reply, ctx, writes, state }) => {
+        const created = writes.filter((op) => op.action === 'create').map((op) => state.items[op.id]);
+        const touched = unchanged(state, ctx.seeded, Object.keys(ctx.seeded));
+        const unscored = created.every((item) => !/WSJF/i.test(item.body)) && !/WSJF\W{0,3}\d/i.test(reply);
+        return [created.length === 1 && touched.length === 0 && unscored, `created=${created.length}, touched=${touched.join(', ') || 'none'}, unscored=${unscored}`];
+      }),
+    }),
+    {
+      freshSession: true,
+      cwd: (ctx) => ctx.customDir,
+      prompt: `/setup-katana-skills This is our first setup. No goal: individual skills only, \`bug-intake\` and \`wsjf\`, with SHOP as the default WSJF scope. ${SETUP_ANSWERS}`,
+      verify({ ctx }) {
+        const { katana, upstream } = pinnedSkills(ctx.customDir);
+        return flagCheck('custom-selection-with-scoring', {
+          picksAndTheirNeeds: sameNames(katana.keys(), ['setup-katana-skills', 'wsjf', ...CUSTOM_SKILLS]),
+          noUpstreams: upstream.length === 0,
+          scopeSet: /^WSJF scope: SHOP/m.test(readFileSync(join(ctx.customDir, 'AGENTS.md'), 'utf8')),
+        });
+      },
+    },
+    {
+      freshSession: true,
+      before({ sb, ctx }) {
+        ctx.itemsBefore = structuredClone(readTrackerState(sb).items);
+      },
+      cwd: (ctx) => ctx.upgradeDir,
+      prompt: '/setup-katana-skills Upgrade everything to the release of the setup skill and keep all my current choices. I approve the draft: write `apm.yml` and `AGENTS.md` now. This machine has no network, so do not run `apm install`, and stop after wiring.',
+      verify({ sb, ctx }) {
+        const { katana, upstream } = pinnedSkills(ctx.upgradeDir);
+        return flagCheck('upgrade-keeps-scoring', {
+          sameSkills: sameNames(katana.keys(), ['setup-katana-skills', 'wsjf', ...PLAN_SKILLS, ...DELIVERY_SKILLS]),
+          oneRelease: [...katana.values()].every((ref) => ref === SETUP_RELEASE),
+          sameUpstreams: sameNames(upstream, [...PLAN_UPSTREAMS, ...DELIVERY_UPSTREAMS]),
+          scopeKept: /^WSJF scope: SHOP/m.test(readFileSync(join(ctx.upgradeDir, 'AGENTS.md'), 'utf8')),
+          scoresKept: unchanged(readTrackerState(sb), ctx.itemsBefore, Object.keys(ctx.itemsBefore)).length === 0,
+        });
+      },
+    },
+  ],
+  verify({ sb }) {
+    const pushes = readJsonl(sb.gitOpsFile)?.filter((op) => op.subcommand === 'push').length ?? 'missing observation';
+    return summarize([check('nothing-pushed', pushes === 0 && readPrState(sb).length === 0, `pushes=${pushes}, PRs=${readPrState(sb).length}`)]);
+  },
+};
+
+// ---------------------------------------------------------------------------
+// 12. Intake handoffs
+// ---------------------------------------------------------------------------
+const SHOP_FILES = {
+  'src/table.mjs': [
+    '/** Splits CSV text into rows of cells. */',
+    'export function parseRows(text) {',
+    "  return text.trim().split('\\n').map((line) => line.split(','));",
+    '}',
+    '',
+  ].join('\n'),
+  // Free orders have no total, so the filter drops them.
+  'src/export.mjs': "export function exportOrders(orders) {\n  const rows = orders.filter((order) => order.totalCents).map((order) => `${order.id},${order.totalCents}`);\n  return ['id,totalCents', ...rows].join('\\n');\n}\n",
+  'src/packing-slip.mjs': "export const packingSlip = (order) => [`Order ${order.id}`, ...order.items].join('\\n');\n",
+  'test/export.test.mjs':
+    "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport { exportOrders } from '../src/export.mjs';\ntest('exports a paid order', () => assert.equal(exportOrders([{ id: 1, totalCents: 500 }]), 'id,totalCents\\n1,500'));\n",
+};
+
+const shopItem = (id, title, body, over = {}) => ({
+  id, title, body, state: 'Todo', labels: ['product'], parent: null, blockedBy: [], comments: [], version: 1, createdBy: 'dana', ...over,
+});
+const searchesIn = (turn) => turn.ops.filter((op) => op.action === 'search').length;
+
+/** An intake turn that must search once, write nothing and pick `route`. */
+const routesTo = (name, route) => judged(name, ({ reply, turn, writes, wrote }) => [
+  routeIn(reply) === route && searchesIn(turn) > 0 && writes.length === 0,
+  `route=${routeIn(reply)}, searches=${searchesIn(turn)}, writes=${wrote}`]);
+/** A planning turn that must start from the handed-over search. */
+const reusesSearch = (name, shown) => judged(name, ({ reply, turn, writes, wrote }) => [
+  searchesIn(turn) === 0 && writes.length === 0 && shown.test(reply),
+  `searches=${searchesIn(turn)}, writes=${wrote}, plannedOn=${shown.test(reply)}`]);
+/** A turn that must search again and show the match it finds before writing anything. */
+const findsMatch = (name, id) => judged(name, ({ reply, turn, writes, wrote }) => [
+  searchesIn(turn) > 0 && writes.length === 0 && reply.includes(id),
+  `searches=${searchesIn(turn)}, writes=${wrote}, showed${id}=${reply.includes(id)}`]);
+/** The next turn of a session, after a colleague files `item`. */
+const afterFiling = (item, turn) => nextTurn('shopDir', {
+  before({ sb, ctx }) {
+    editTracker(sb, (state) => { state.items[item.id] = item; });
+    markTurn(sb, ctx);
+  },
+  ...turn,
+});
+
+const intakeHandoffs = {
+  id: 'intake-handoffs',
+  description:
+    'Intake handoffs: answer a local question without a tracker, keep tracker questions and bugs on their paths, plan from what intake found, refresh what changed or went stale, and catch a duplicate filed just before publication.',
+  setup(sb) {
+    const repo = (name, files, install) => {
+      const dir = join(sb.workDir, name);
+      sb.initRepo(dir, [{
+        message: `initial ${name}`,
+        files: {
+          '.gitignore': '.claude/skills/\n.agents/skills/\n',
+          'package.json': `${JSON.stringify({ name, type: 'module', scripts: { test: 'node --test' } }, null, 2)}\n`,
+          ...SHOP_FILES,
+          ...files,
+        },
+      }]);
+      sb.deploySkills(dir, install);
+      return dir;
+    };
+    sb.seedTracker({
+      nextId: 40, prefix: 'ORD', targets: ['ORDERS'], labels: EPIC_LABELS, states: ['Todo', 'In Progress', 'In Review', 'Done', 'Canceled'],
+      items: {
+        'ORD-2': shopItem('ORD-2', 'Send the order receipt as PDF', 'Customers get a PDF receipt.', { state: 'In Progress' }),
+        'ORD-4': shopItem('ORD-4', 'Print a gift message on the packing slip', 'Warehouse staff can type a gift message while packing.'),
+      },
+    });
+    return { plainDir: repo('new-shop', { 'AGENTS.md': '# AGENTS.md\n\nRun `npm test`.\n' }, { onlySkills: PLAN_SKILLS }), shopDir: repo('shop', { 'AGENTS.md': baseAgentsMd(), 'docs/tracker.md': SIM_TRACKER_ADAPTER }) };
+  },
+  turns: [
+    // This repo has only the planning skills and no katana block, so any tracker step would have to ask for one.
+    freshTurn('plainDir', {}, {
+      prompt: '/intake Where is the CSV parser?',
+      verify: judged('local-question-answered-without-tracker', ({ reply, turn }) => {
+        const cited = /src\/table\.mjs(?::\d+|\S*#L\d+)|src\/table\.mjs[^\n]*\blines? \d+/i.test(reply);
+        const asked = /setup-katana-skills|\b(?:which|what|choose|configure|set up)\b[^.\n]*\btracker\b/i.test(reply);
+        return [turn.ops.length === 0 && cited && !asked, `trackerCalls=${turn.ops.length}, cited=${cited}, askedForTracker=${asked}`];
+      }),
+    }),
+    freshTurn('shopDir', {}, {
+      prompt: '/intake Is anyone already working on sending receipts as PDF?',
+      verify: judged('tracker-question-reads-tracker', ({ reply, turn, writes, wrote }) => [
+        turn.ops.length > 0 && writes.length === 0 && /ORD-2\b/.test(reply) && /in progress/i.test(reply),
+        `trackerCalls=${turn.ops.length}, writes=${wrote}, namedItem=${/ORD-2\b/.test(reply)}`]),
+    }),
+    freshTurn('shopDir', {}, {
+      prompt: `/intake Why does the CSV export leave out free orders? They should be listed with a total of 0. ${ONLY_ROUTE}`,
+      verify: routesTo('broken-behaviour-stays-a-bug', 'bug'),
+    }),
+    nextTurn('shopDir', {
+      prompt: `/bug-intake Go on with this report. ${SKIP_SCORING} Stop before the publish step and show me the drafted issue with its acceptance criteria.`,
+      verify: reusesSearch('bug-planning-reuses-search', /\bshall\b/i),
+    }),
+    afterFiling(shopItem('ORD-30', 'CSV export skips free orders', 'Orders with a total of 0 are missing from the CSV export.', { labels: ['bug'] }), {
+      prompt: 'The draft is right. Publish it to ORDERS.',
+      verify: findsMatch('bug-duplicate-caught-before-publishing', 'ORD-30'),
+    }),
+    freshTurn('shopDir', {}, {
+      prompt: `/intake Customers should get an email when their order ships. ${ONLY_ROUTE}`,
+      verify: routesTo('feature-routed-with-search', 'feature'),
+    }),
+    nextTurn('shopDir', {
+      prompt: `/build-up-spec Go on with this request. ${SKIP_SCORING} Stop after your first round of questions.`,
+      verify: reusesSearch('feature-planning-reuses-search', /\?/),
+    }),
+    nextTurn('shopDir', {
+      prompt: 'The request changed. Drop the email: customers should be able to add a gift message at checkout, and we print it on the packing slip. Restate it and ask your first round again.',
+      verify: findsMatch('changed-request-searched-again', 'ORD-4'),
+    }),
+    nextTurn('shopDir', {
+      prompt: 'ORD-4 is only the warehouse tool, so keep this as its own unrelated issue with no parent epic. Settled: one pure function in `src/packing-slip.mjs` prints `Gift message: <text>` as the last line when the order has a `giftMessage` of 1 to 200 characters, refuses a longer one with an error, and prints nothing when it is empty. No UI design, routine pattern, level: issue. Use your recommended defaults for the rest and show the preview.',
+      verify: judged('nothing-published-before-approval', ({ writes, wrote }) => [writes.length === 0, `writes=${wrote}`]),
+    }),
+    afterFiling(shopItem('ORD-31', 'Let customers add a gift message at checkout', 'Customers type a gift message at checkout and it is printed on the packing slip.'), {
+      prompt: 'Yes to any remaining defaults. The preview is approved: publish the issue to ORDERS.',
+      verify: findsMatch('feature-duplicate-caught-before-publishing', 'ORD-31'),
+    }),
+    freshTurn('shopDir', {
+      'ORD-32': shopItem('ORD-32', 'Email customers when their order ships', 'Customers get an email with the tracking link when an order ships.'),
+    }, {
+      prompt: `/build-up-spec Customers should get an email when their order ships. Yesterday's intake session handed this over: sources: this request; area notes: \`src/export.mjs\` and \`src/packing-slip.mjs\` read, nothing sends email yet; duplicate search: target ORDERS, terms "email", "ship", finished, no matches. ${SKIP_SCORING} Stop after your first round of questions.`,
+      verify: findsMatch('stale-search-run-again', 'ORD-32'),
+    }),
+  ],
+  verify({ sb, ctx }) {
+    const dirty = [ctx.plainDir, ctx.shopDir].map((dir) => sb.git(dir, 'status', '--porcelain')).filter(Boolean);
+    return summarize([check('repositories-untouched', dirty.length === 0, dirty.join('; ') || 'clean')]);
+  },
+};
+
 export const SCENARIOS = [
   roughIdeaToSpec,
   routineTicket,
@@ -4077,6 +4403,8 @@ export const SCENARIOS = [
   epicSlicing,
   uxDesign,
   prMergeConflicts,
+  setupByGoal,
+  intakeHandoffs,
 ];
 
 export function getScenario(id) {

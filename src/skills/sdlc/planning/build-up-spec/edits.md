@@ -1,6 +1,7 @@
 # Edits at the preview
 
-Applies when the user chooses _edit_ in step 8. Record the edit and rerun the owning step:
+Applies when the user chooses _edit_ in step 8. Record the edit, refresh the findings it put
+out of date (step 2), then rerun the owning step:
 
 - **Framing / `outcome-framing` question** -> step 6.
 - **Scope, requirement, or seam** -> recheck technical design and any approved UX design in step 4
