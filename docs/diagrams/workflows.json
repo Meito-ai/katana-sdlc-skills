@@ -41,7 +41,7 @@
   },
   "intake": {
     "title": "How intake routes work that needs planning or delivery",
-    "summary": "Intake gathers code context, checks readiness, and routes directly to build-up-spec, bug-intake, slice-spec, or implement-issue. An epic recorded as built whole goes straight to implement-issue. Routine design follows existing patterns; only significant decisions require Engineer approval.",
+    "summary": "Intake answers a local code question at once. For other requests it gathers code context, checks readiness, and routes directly to build-up-spec, bug-intake, slice-spec, or implement-issue. An epic recorded as built whole goes straight to implement-issue. Routine design follows existing patterns; only significant decisions require Engineer approval.",
     "height": 676,
     "panels": [
       {
@@ -199,7 +199,7 @@
       {
         "heading": "intake",
         "bounds": [12, 134, 2376, 242],
-        "hint": "Gathers code context once and routes directly to planning, bug triage, slicing, or implementation.",
+        "hint": "Answers a local code question at once. Otherwise gathers context once and routes to planning, bug triage, slicing, or implementation.",
         "steps": [
           [20, 52, 268, "check", "Any request", "Text, report or tracker item"],
           [332, 52, 270, "skill", "survey-area", "Code, tests, docs, ADRs"],
@@ -232,7 +232,7 @@
         ],
         "arrows": ["M234 86 H275", "M498 86 H539", "M651 124 V141 H123 V151", "M651 141 V151", "M234 190 H275", "M387 228 V255", "M651 228 V242 H432 V255", "M498 294 H539", "M352 486 H397"],
         "notes": [
-          [18, 360, "Restate the idea and check duplicates at start and before preview."],
+          [18, 360, "Restate the idea. Check duplicates at start and again right before publishing."],
           [18, 388, "Routine design follows existing patterns; significant choices run tech-design or defer."],
           [18, 416, "Epic: choose vertical, horizontal, no slicing or later. Publish only after approval."]
         ]
@@ -255,7 +255,7 @@
         "notes": [
           [660, 144, "Yes"],
           [526, 250, "Not run, failed, unclear"],
-          [18, 360, "Link duplicates and stop. Unreachable environment → offer retry or named go-ahead."],
+          [18, 360, "Check duplicates at start and before publishing. No environment → retry or go-ahead."],
           [18, 388, "Named person go-ahead + settled criteria → ready-for-agent (unconfirmed)."],
           [18, 416, "Intended behavior confirmed by PO or Engineer → close as wontfix."]
         ]

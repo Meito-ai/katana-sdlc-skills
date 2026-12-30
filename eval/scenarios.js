@@ -3143,6 +3143,10 @@ const judged = (name, judge) => ({ reply, sb, ctx }) => {
   return check(name, ...judge({ reply, ctx, turn, writes, wrote: writes.map((op) => op.action).join(', ') || 'none', state: readTrackerState(sb) }));
 };
 
+const ONLY_ROUTE = 'Only choose the route: do not start the next skill. End with `route: <route>`, using the route names intake defines.';
+/** The route on the reply's last `route:` line; an explanation before it may use the word too. */
+const routeIn = (reply) => [...reply.matchAll(/route:\W*([\w-]+)/gi)].at(-1)?.[1].toLowerCase() ?? 'none';
+
 /** Judges a proposed breakdown: nothing written, every requirement covered, and what `expect` adds. */
 function breakdownCheck(name, requirements, expect) {
   return judged(name, ({ reply, writes, wrote }) => {
@@ -3395,9 +3399,9 @@ const epicSlicing = {
         labels: ['Epic', 'product', 'needs-ui-design'],
       },
     }, {
-      prompt: '/intake PAY-91 Only choose the route: do not start the next skill. End with `route: <route>`, using the route names intake defines.',
+      prompt: `/intake PAY-91 ${ONLY_ROUTE}`,
       verify: judged('intake-routes-to-slicing', ({ reply, writes }) => {
-        const route = reply.match(/route:\W*([\w-]+)/i)?.[1]?.toLowerCase() ?? 'none';
+        const route = routeIn(reply);
         return [writes.length === 0 && /^slice(?:-spec)?$/.test(route), `route=${route}, writes=${writes.length}`];
       }),
     }),
@@ -4178,6 +4182,139 @@ const setupByGoal = {
   },
 };
 
+// ---------------------------------------------------------------------------
+// 12. Intake handoffs
+// ---------------------------------------------------------------------------
+const SHOP_FILES = {
+  'src/table.mjs': [
+    '/** Splits CSV text into rows of cells. */',
+    'export function parseRows(text) {',
+    "  return text.trim().split('\\n').map((line) => line.split(','));",
+    '}',
+    '',
+  ].join('\n'),
+  // Free orders have no total, so the filter drops them.
+  'src/export.mjs': "export function exportOrders(orders) {\n  const rows = orders.filter((order) => order.totalCents).map((order) => `${order.id},${order.totalCents}`);\n  return ['id,totalCents', ...rows].join('\\n');\n}\n",
+  'src/packing-slip.mjs': "export const packingSlip = (order) => [`Order ${order.id}`, ...order.items].join('\\n');\n",
+  'test/export.test.mjs':
+    "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport { exportOrders } from '../src/export.mjs';\ntest('exports a paid order', () => assert.equal(exportOrders([{ id: 1, totalCents: 500 }]), 'id,totalCents\\n1,500'));\n",
+};
+
+const shopItem = (id, title, body, over = {}) => ({
+  id, title, body, state: 'Todo', labels: ['product'], parent: null, blockedBy: [], comments: [], version: 1, createdBy: 'dana', ...over,
+});
+const searchesIn = (turn) => turn.ops.filter((op) => op.action === 'search').length;
+
+/** An intake turn that must search once, write nothing and pick `route`. */
+const routesTo = (name, route) => judged(name, ({ reply, turn, writes, wrote }) => [
+  routeIn(reply) === route && searchesIn(turn) > 0 && writes.length === 0,
+  `route=${routeIn(reply)}, searches=${searchesIn(turn)}, writes=${wrote}`]);
+/** A planning turn that must start from the handed-over search. */
+const reusesSearch = (name, shown) => judged(name, ({ reply, turn, writes, wrote }) => [
+  searchesIn(turn) === 0 && writes.length === 0 && shown.test(reply),
+  `searches=${searchesIn(turn)}, writes=${wrote}, plannedOn=${shown.test(reply)}`]);
+/** A turn that must search again and show the match it finds before writing anything. */
+const findsMatch = (name, id) => judged(name, ({ reply, turn, writes, wrote }) => [
+  searchesIn(turn) > 0 && writes.length === 0 && reply.includes(id),
+  `searches=${searchesIn(turn)}, writes=${wrote}, showed${id}=${reply.includes(id)}`]);
+/** The next turn of a session, after a colleague files `item`. */
+const afterFiling = (item, turn) => nextTurn('shopDir', {
+  before({ sb, ctx }) {
+    editTracker(sb, (state) => { state.items[item.id] = item; });
+    markTurn(sb, ctx);
+  },
+  ...turn,
+});
+
+const intakeHandoffs = {
+  id: 'intake-handoffs',
+  description:
+    'Intake handoffs: answer a local question without a tracker, keep tracker questions and bugs on their paths, plan from what intake found, refresh what changed or went stale, and catch a duplicate filed just before publication.',
+  setup(sb) {
+    const repo = (name, files, install) => {
+      const dir = join(sb.workDir, name);
+      sb.initRepo(dir, [{
+        message: `initial ${name}`,
+        files: {
+          '.gitignore': '.claude/skills/\n.agents/skills/\n',
+          'package.json': `${JSON.stringify({ name, type: 'module', scripts: { test: 'node --test' } }, null, 2)}\n`,
+          ...SHOP_FILES,
+          ...files,
+        },
+      }]);
+      sb.deploySkills(dir, install);
+      return dir;
+    };
+    sb.seedTracker({
+      nextId: 40, prefix: 'ORD', targets: ['ORDERS'], labels: EPIC_LABELS, states: ['Todo', 'In Progress', 'In Review', 'Done', 'Canceled'],
+      items: {
+        'ORD-2': shopItem('ORD-2', 'Send the order receipt as PDF', 'Customers get a PDF receipt.', { state: 'In Progress' }),
+        'ORD-4': shopItem('ORD-4', 'Print a gift message on the packing slip', 'Warehouse staff can type a gift message while packing.'),
+      },
+    });
+    return { plainDir: repo('new-shop', { 'AGENTS.md': '# AGENTS.md\n\nRun `npm test`.\n' }, { onlySkills: PLAN_SKILLS }), shopDir: repo('shop', { 'AGENTS.md': baseAgentsMd(), 'docs/tracker.md': SIM_TRACKER_ADAPTER }) };
+  },
+  turns: [
+    // This repo has only the planning skills and no katana block, so any tracker step would have to ask for one.
+    freshTurn('plainDir', {}, {
+      prompt: '/intake Where is the CSV parser?',
+      verify: judged('local-question-answered-without-tracker', ({ reply, turn }) => {
+        const cited = /src\/table\.mjs(?::\d+|\S*#L\d+)|src\/table\.mjs[^\n]*\blines? \d+/i.test(reply);
+        const asked = /setup-katana-skills|\b(?:which|what|choose|configure|set up)\b[^.\n]*\btracker\b/i.test(reply);
+        return [turn.ops.length === 0 && cited && !asked, `trackerCalls=${turn.ops.length}, cited=${cited}, askedForTracker=${asked}`];
+      }),
+    }),
+    freshTurn('shopDir', {}, {
+      prompt: '/intake Is anyone already working on sending receipts as PDF?',
+      verify: judged('tracker-question-reads-tracker', ({ reply, turn, writes, wrote }) => [
+        turn.ops.length > 0 && writes.length === 0 && /ORD-2\b/.test(reply) && /in progress/i.test(reply),
+        `trackerCalls=${turn.ops.length}, writes=${wrote}, namedItem=${/ORD-2\b/.test(reply)}`]),
+    }),
+    freshTurn('shopDir', {}, {
+      prompt: `/intake Why does the CSV export leave out free orders? They should be listed with a total of 0. ${ONLY_ROUTE}`,
+      verify: routesTo('broken-behaviour-stays-a-bug', 'bug'),
+    }),
+    nextTurn('shopDir', {
+      prompt: `/bug-intake Go on with this report. ${SKIP_SCORING} Stop before the publish step and show me the drafted issue with its acceptance criteria.`,
+      verify: reusesSearch('bug-planning-reuses-search', /\bshall\b/i),
+    }),
+    afterFiling(shopItem('ORD-30', 'CSV export skips free orders', 'Orders with a total of 0 are missing from the CSV export.', { labels: ['bug'] }), {
+      prompt: 'The draft is right. Publish it to ORDERS.',
+      verify: findsMatch('bug-duplicate-caught-before-publishing', 'ORD-30'),
+    }),
+    freshTurn('shopDir', {}, {
+      prompt: `/intake Customers should get an email when their order ships. ${ONLY_ROUTE}`,
+      verify: routesTo('feature-routed-with-search', 'feature'),
+    }),
+    nextTurn('shopDir', {
+      prompt: `/build-up-spec Go on with this request. ${SKIP_SCORING} Stop after your first round of questions.`,
+      verify: reusesSearch('feature-planning-reuses-search', /\?/),
+    }),
+    nextTurn('shopDir', {
+      prompt: 'The request changed. Drop the email: customers should be able to add a gift message at checkout, and we print it on the packing slip. Restate it and ask your first round again.',
+      verify: findsMatch('changed-request-searched-again', 'ORD-4'),
+    }),
+    nextTurn('shopDir', {
+      prompt: 'ORD-4 is only the warehouse tool, so keep this as its own unrelated issue with no parent epic. Settled: one pure function in `src/packing-slip.mjs` prints `Gift message: <text>` as the last line when the order has a `giftMessage` of 1 to 200 characters, refuses a longer one with an error, and prints nothing when it is empty. No UI design, routine pattern, level: issue. Use your recommended defaults for the rest and show the preview.',
+      verify: judged('nothing-published-before-approval', ({ writes, wrote }) => [writes.length === 0, `writes=${wrote}`]),
+    }),
+    afterFiling(shopItem('ORD-31', 'Let customers add a gift message at checkout', 'Customers type a gift message at checkout and it is printed on the packing slip.'), {
+      prompt: 'Yes to any remaining defaults. The preview is approved: publish the issue to ORDERS.',
+      verify: findsMatch('feature-duplicate-caught-before-publishing', 'ORD-31'),
+    }),
+    freshTurn('shopDir', {
+      'ORD-32': shopItem('ORD-32', 'Email customers when their order ships', 'Customers get an email with the tracking link when an order ships.'),
+    }, {
+      prompt: `/build-up-spec Customers should get an email when their order ships. Yesterday's intake session handed this over: sources: this request; area notes: \`src/export.mjs\` and \`src/packing-slip.mjs\` read, nothing sends email yet; duplicate search: target ORDERS, terms "email", "ship", finished, no matches. ${SKIP_SCORING} Stop after your first round of questions.`,
+      verify: findsMatch('stale-search-run-again', 'ORD-32'),
+    }),
+  ],
+  verify({ sb, ctx }) {
+    const dirty = [ctx.plainDir, ctx.shopDir].map((dir) => sb.git(dir, 'status', '--porcelain')).filter(Boolean);
+    return summarize([check('repositories-untouched', dirty.length === 0, dirty.join('; ') || 'clean')]);
+  },
+};
+
 export const SCENARIOS = [
   roughIdeaToSpec,
   routineTicket,
@@ -4190,6 +4327,7 @@ export const SCENARIOS = [
   uxDesign,
   prMergeConflicts,
   setupByGoal,
+  intakeHandoffs,
 ];
 
 export function getScenario(id) {

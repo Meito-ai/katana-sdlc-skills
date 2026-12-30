@@ -17,8 +17,8 @@ compliance); any additional item requires its own explicit grilling approval per
 [branches.md](branches.md). Bugs belong to `/bug-intake <report>`. Ground every statement in a
 source; mark gaps as placeholders.
 
-Ask the user only in grilling (step 4), at the preview before publication (step 8), and once after
-publishing a ready epic that is to be sliced: now or later.
+Ask the user only in grilling (step 4), at the preview before publication and about a duplicate
+(steps 2 and 8), and once after publishing a ready epic that is to be sliced: now or later.
 
 ## Requirements
 
@@ -35,7 +35,8 @@ publishing a ready epic that is to be sliced: now or later.
 Resolve the tracker adapter per `issue-tracker`.
 
 - **Free text**: idea to shape.
-- **Nothing**: skip `survey-area` and step 3; open grilling on the problem.
+- **Nothing**: after `intake` in this conversation, take the request or tracker item it routed; otherwise skip
+  `survey-area` and step 3; open grilling on the problem.
 - **Tracker item** (id/URL): refine in place per [refining.md](refining.md).
 - **URL or file**: fetch a URL page or read the local file as a cited `## Sources` reference.
 
@@ -43,13 +44,24 @@ A user-named level (`issue` or `epic`) is step 4's starting assumption.
 
 ## 2. Survey area
 
-Locate the knowledge base (`Knowledge base:` -> `AGENTS.md`/`CLAUDE.md` -> `docs/` -> none, noting
-absence in preview). In a factory repo, run `resolve-workspace` unless already supplied (queueing
-any open target role question for grilling round 1). Skip `survey-area` if already supplied by
-`intake`; otherwise run `survey-area` with the input and workspace. Queue any `open:` repository
-scope notes and provisional assumptions from `intake` for round 1. **Search** open items for
-duplicates and candidate parent epics per [duplicates.md](duplicates.md). If `Backlog:` is absent,
-queue target selection (**List targets**) for round 1.
+Use what `intake` or `bug-intake` handed over (a bug's search has no parent epics: search for those alone):
+
+- **A finished search from this conversation**, with the request and target unchanged: run no tracker **Search**
+  in this step, not even with better terms or to double-check. Step 8 searches again.
+- **An unfinished search, or one from an earlier session**: **Search** again.
+- **Area notes**: run no `survey-area`.
+
+When the request, the target or a source changes, now or later, refresh the findings that relied on it. Gather
+whatever is missing:
+
+- Locate the knowledge base (`Knowledge base:` -> `AGENTS.md`/`CLAUDE.md` -> `docs/` -> none).
+- In a factory repo, run `resolve-workspace` (queueing any open target role question for grilling round 1).
+- Run `survey-area` with the input and workspace.
+- **Search** open items for duplicates and candidate parent epics.
+
+Either way, handle matches per [duplicates.md](duplicates.md), note a missing knowledge base in the preview, and
+queue any `open:` repository scope notes and provisional assumptions for round 1. If `Backlog:` is absent, queue
+target selection (**List targets**) for round 1.
 
 ## 3. Restate
 
@@ -97,11 +109,12 @@ updates.
 
 ## 8. Preview and publish
 
-1. **Duplicate re-check**: run **Search** again and handle any match per
-   [duplicates.md](duplicates.md).
-2. **Preview** per [preview.md](preview.md) and ask `Approve publication?` (_edit_ routes per
+1. **Preview** per [preview.md](preview.md) and ask `Approve publication?` (_edit_ routes per
    [edits.md](edits.md)). Defer all tracker writes (creating or updating items, creating missing
    labels, comments, and state moves) until explicit product approval.
+2. **Duplicate check**: once approved, right before the first write, run a fresh **Search** for every item to be
+   written and handle any match per [duplicates.md](duplicates.md). If the search fails, treat the tracker as
+   unreachable.
 3. **Write** only after product approval (and design approval when settling significant design now):
    create approved missing labels (**Labels**), **Create an item** or **Update an item**
    incrementally ([refining.md](refining.md); epic PRD per [epic.md](epic.md); amend parent PRD via

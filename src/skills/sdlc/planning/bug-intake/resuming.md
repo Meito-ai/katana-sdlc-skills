@@ -11,7 +11,7 @@ Applies when the input tracker item already has `## Triage notes` comments:
 3. Carry forward all prior established facts and incorporate new replies (keep only still-open
    questions). If a reply from a named person grants a valid go-ahead
    ([Go-ahead rule](SKILL.md#go-ahead-rule)), record it. When a reply rules out a noted duplicate, exclude
-   that issue from step 3's matches.
+   that issue from the matches of steps 3 and 7.
 4. With a valid go-ahead and no new reproduction details, carry the prior `## Triage notes` (or
    `## Current behaviour`) as the reproduction record, run step 3, and go straight to step 5
    (skipping reproduction; update via **Update an item**). Otherwise rerun from step 3 through step
