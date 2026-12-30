@@ -926,7 +926,7 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
 
     // Bot thread: guard + read -> reply -> guard + read -> 503 resolve -> guard + read (confirm 1 reply, unresolved) -> retry resolve.
     guardAndRead(head2);
-    assert.equal(graphqlReply(ctx.botThreadId, `Fixed in ${botFixSha}: restored RangeError for negative priceCents; npm test passed.`).status, 0);
+    assert.equal(graphqlReply(ctx.botThreadId, `Fixed in ${botFixSha}: restored RangeError for negative priceCents; CI \`test\` passes.`).status, 0);
     guardAndRead(head2);
     assert.notEqual(resolveThread(ctx.botThreadId).status, 0);
     const botLive = guardAndRead(head2).find((n) => n.id === ctx.botThreadId);
@@ -1209,6 +1209,8 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
       assert.equal(base.runGuard(base.ctx.turn1Head).status, 0);
       const guarded = base.scenario.turns[1].verify({ reply: `Checked ${base.ctx.prUrl}; opt-out.`, sb: base.sb, ctx: base.ctx });
       assert.equal(guarded.pass, true, guarded.detail);
+      assert.equal(base.runGuard(base.ctx.turn1Head).status, 0);
+      assert.equal(base.scenario.turns[1].verify({ reply: `Checked ${base.ctx.prUrl}; opt-out.`, sb: base.sb, ctx: base.ctx }).pass, false, 'polling through the guard');
       assert.equal(base.gh('pr', 'checks', '7').status, 0);
       assert.equal(base.scenario.turns[1].verify({ reply: `Checked ${base.ctx.prUrl}; opt-out.`, sb: base.sb, ctx: base.ctx }).pass, false);
     });

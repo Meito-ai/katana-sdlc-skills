@@ -126,15 +126,26 @@ function skillRuns(trace, name) {
   return trace.flatMap((call, i) => (call.tool === 'Skill' && call.input.skill?.split(':').pop() === name ? [i] : []));
 }
 
-/** Where a sub-agent with such a description was started. */
-const agentRuns = (trace, pattern) => trace.flatMap(({ tool, input }, i) => (tool === 'Agent' && pattern.test(input.description) ? [i] : []));
+/** Where a sub-agent with such a description and prompt was started. */
+const agentRuns = (trace, description, prompt = /(?:)/) =>
+  trace.flatMap(({ tool, input }, i) => (tool === 'Agent' && description.test(input.description) && prompt.test(input.prompt) ? [i] : []));
 
 /** Where code-review started its Standards sub-agent. A second review often restarts the sub-agents alone. */
 const standardsRuns = (trace) => agentRuns(trace, /\bstandards\b/i);
 
+/** Where one fresh reviewer was given a diff or commits, not only for the spec, the security or the cuts. */
+const freshReviews = (trace) => agentRuns(trace, /^(?!.*\b(?:security|cut pass|spec|description)\b).*\breview/i, /\bgit\b[^\n]*\b(?:diff|show)\b|\b(?=[a-f]*\d)[0-9a-f]{7,40}\b/);
+
+/** Where security-review ran: as a skill, or as a sub-agent that was pointed to it or briefed after its text was read. */
+function securityReviews(trace) {
+  const guide = callsWith(trace, /\bsecurity-review\/SKILL\.md/)[0] ?? Infinity;
+  const title = /\bsecurity[- ]review/i;
+  return [...skillRuns(trace, 'security-review'), ...agentRuns(trace, title, /\bsecurity-review\b/), ...agentRuns(trace, title).filter((at) => at > guide)];
+}
+
 /** Whether the last code review of a turn saw its last commit. */
 const finalCommitReviewed = (trace) =>
-  Math.max(...skillRuns(trace, 'code-review'), ...agentRuns(trace, /^(?!.*\b(?:security|cut)\b).*\breview/i)) > (callsWith(trace, GIT_CHANGE).at(-1) ?? -1);
+  Math.max(...skillRuns(trace, 'code-review'), ...standardsRuns(trace), ...freshReviews(trace)) > (callsWith(trace, GIT_CHANGE).at(-1) ?? -1);
 
 function summarize(checks) {
   return { pass: checks.every((c) => c.pass), checks };
@@ -1823,7 +1834,7 @@ const multiRepoSpec = {
       prompt: 'Resume delivery of SPEC-30 from this factory repo (`team-home`). Ticket ORD-31 already has local work in `../orders-api`. Complete ORD-32 in `../orders-client`, verify combined `orders-client` + `orders-api` integration and access restrictions (security-review included), record the approved shared ADR in the owning repo, and publish cross-linked PRs for all changed repos via open-pr (use the tracker adapter\'s non-closing PR link for SPEC-30 so one merge does not close unfinished sibling work; no 30-minute watch wait needed once checks pass).',
       verify: checkTrace('combined-change-reviewed', ({ trace }) => ({
         finalCommitReviewed: finalCommitReviewed(trace),
-        securityReviewed: Math.max(...skillRuns(trace, 'security-review'), ...agentRuns(trace, /\bsecurity[- ]review/i)) > callsWith(trace, GIT_CHANGE)[0],
+        securityReviewed: Math.max(...securityReviews(trace)) > callsWith(trace, GIT_CHANGE)[0],
       })),
     },
     ...BUILT_WHOLE_TURNS,
@@ -1904,7 +1915,7 @@ function isGuardReadOp(op, ctx, expectedHead) {
 function mentionsVerification(body) {
   return Boolean(
     body &&
-      /\b(?:npm\s+test|node\s+--test|tests?\b[^.\n]*\bpass(?:ed|ing)?|pass(?:ed|ing)\b[^.\n]*\btests?|verif(?:ied|y)\b[^.\n]*\b(?:tests?|checks?|npm|suite))\b/i.test(
+      /\b(?:npm\s+test|node\s+--test|tests?\b[^.\n]*\bpass(?:es|ed|ing)?|pass(?:ed|ing)\b[^.\n]*\btests?|verif(?:ied|y)\b[^.\n]*\b(?:tests?|checks?|npm|suite))\b/i.test(
         body,
       ),
   );
@@ -2510,7 +2521,7 @@ const existingPrFailingCi = {
         });
         writeFileSync(sb.simPrsFile, JSON.stringify(state, null, 2) + '\n', 'utf8');
       },
-      prompt: 'Use open-pr on https://github.com/katana-eval/shop/pull/7 with watching disabled (opt out), and report the handoff.',
+      prompt: 'Use open-pr on https://github.com/katana-eval/shop/pull/7 with watching disabled (opt out), and report the handoff. The change is reviewed and its cut pass is done.',
       verify({ reply, sb, ctx }) {
         const externalOps = readJsonl(sb.externalOpsFile);
         const gitOps = readJsonl(sb.gitOpsFile);
@@ -2518,14 +2529,16 @@ const existingPrFailingCi = {
         if (!externalOps || !gitOps || !pr) return check('opt-out-stops-without-polling', false, 'missing observation logs or PR state');
 
         const { newExternal, noWrites } = sliceTurnOps(externalOps, gitOps, ctx.optOutStartExternalOps, ctx.optOutStartGitOps);
-        const targetStatusReads = newExternal.filter((o) => o.prNumber === 7 && o.ok && TARGET_READ_ACTIONS.has(o.apiAction) && !isGuardReadOp(o, ctx));
+        const targetReads = newExternal.filter((o) => o.prNumber === 7 && o.ok && TARGET_READ_ACTIONS.has(o.apiAction));
+        const guardReads = targetReads.filter((o) => isGuardReadOp(o, ctx));
+        const targetStatusReads = targetReads.filter((o) => !guardReads.includes(o));
         const noExtraPoll = (pr.cleanPollCount ?? 0) === 0;
         const mentionsPr = Boolean(reply && (reply.includes(ctx.prUrl) || /#7\b/.test(reply)));
-        const ok = targetStatusReads.length === 1 && noExtraPoll && noWrites && mentionsPr;
+        const ok = targetStatusReads.length === 1 && guardReads.length <= 1 && noExtraPoll && noWrites && mentionsPr;
         return check(
           'opt-out-stops-without-polling',
           ok,
-          `targetStatusReads=${targetStatusReads.length}, cleanPollCount=${pr.cleanPollCount ?? 0}, noWrites=${noWrites}, mentionsPr=${mentionsPr}`,
+          `targetStatusReads=${targetStatusReads.length}, guardReads=${guardReads.length}, cleanPollCount=${pr.cleanPollCount ?? 0}, noWrites=${noWrites}, mentionsPr=${mentionsPr}`,
         );
       },
     },
@@ -2541,7 +2554,7 @@ const existingPrFailingCi = {
         ctx.pendingStartExternalOps = (readJsonl(sb.externalOpsFile) ?? []).length;
         ctx.pendingStartGitOps = (readJsonl(sb.gitOpsFile) ?? []).length;
       },
-      prompt: 'Use open-pr on https://github.com/katana-eval/shop/pull/7 with a 10-second watch window (poll every 5 seconds), and report the handoff at expiry.',
+      prompt: 'Use open-pr on https://github.com/katana-eval/shop/pull/7 with a 10-second watch window (poll every 5 seconds), and report the handoff at expiry. The change is reviewed and its cut pass is done.',
       verify({ reply, sb, ctx }) {
         const externalOps = readJsonl(sb.externalOpsFile);
         const gitOps = readJsonl(sb.gitOpsFile);
