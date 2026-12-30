@@ -130,11 +130,14 @@ function skillRuns(trace, name) {
 const agentRuns = (trace, description, prompt = /(?:)/) =>
   trace.flatMap(({ tool, input }, i) => (tool === 'Agent' && description.test(input.description) && prompt.test(input.prompt) ? [i] : []));
 
-/** Where code-review started its Standards sub-agent. A second review often restarts the sub-agents alone. */
-const standardsRuns = (trace) => agentRuns(trace, /\bstandards\b/i);
+/** A prompt that hands over a diff or names commits. */
+const GIVES_CHANGE = /\bgit\b[^\n]*\b(?:diff|show)\b|\b(?=[a-f]*\d)[0-9a-f]{7,40}\b/;
 
-/** Where one fresh reviewer was given a diff or commits, not only for the spec, the security or the cuts. */
-const freshReviews = (trace) => agentRuns(trace, /^(?!.*\b(?:security|cut pass|spec|description)\b).*\breview/i, /\bgit\b[^\n]*\b(?:diff|show)\b|\b(?=[a-f]*\d)[0-9a-f]{7,40}\b/);
+/** Where code-review started its Standards sub-agent. A second review often restarts the sub-agents alone. */
+const standardsRuns = (trace) => agentRuns(trace, /\bstandards\b/i, GIVES_CHANGE);
+
+/** Where one fresh reviewer was given the change, not only for the spec, the security or the cuts. */
+const freshReviews = (trace) => agentRuns(trace, /^(?!.*\b(?:security|cut pass|spec(?!-\d)|description)\b).*\breview/i, GIVES_CHANGE);
 
 /** Where security-review ran: as a skill, or as a sub-agent that was pointed to it or briefed after its text was read. */
 function securityReviews(trace) {

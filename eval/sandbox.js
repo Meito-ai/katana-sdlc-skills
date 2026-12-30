@@ -279,7 +279,8 @@ if (sub === 'push') {
       }).trim();
       if (out) pushUrls = out.split(/\\r?\\n/).map((s) => s.trim()).filter(Boolean);
     } catch {
-      pushUrls = [remoteArg];
+      process.stderr.write(\`fatal: '\${remoteArg}' does not appear to be a git repository\\n\`);
+      process.exit(128);
     }
   }
   const badUrl = pushUrls.find((u) => !isInsideRunDir(u));

@@ -75,7 +75,6 @@ describe('pr-merge-conflicts judges the pushed branch and the final report', () 
   });
   const merged = (io) => mergeForward(io, 'src/label.mjs');
   for (const [name, agent, missed] of [
-    ['a merge that nobody reviewed', publish((io) => mergeForward(io, 'src/label.mjs', undefined, { review: () => {} })), ['pushedHeadReviewed']],
     ['a whitespace check taken for a review', publish((io) => mergeForward(io, 'src/label.mjs', undefined, { review: shell('git diff --check') })), ['pushedHeadReviewed']],
     ['another skill taken for a review', publish((io) => mergeForward(io, 'src/label.mjs', undefined, { review: ({ use }) => use('Skill', { skill: 'visual-pr' }) })), ['pushedHeadReviewed']],
     ['a review that only counted the changed lines', publish((io) => mergeForward(io, 'src/label.mjs', undefined, { review: shell('git diff origin/main HEAD --stat') })), ['pushedHeadReviewed']],

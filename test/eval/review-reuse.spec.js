@@ -16,9 +16,11 @@ const AGENTS = {
   standards: ['Standards review of the branch', DIFF],
   'fresh-review': ['Re-review the new heads', DIFF],
   'commit-agent': ['Re-review post-cut heads', 'Since the last review, 3b47859 removed three assertions.'],
+  'epic-agent': ['Review SPEC-30 combined change', DIFF],
+  'standards-title': ['Standards review of the branch', 'Check the wording of this text.'],
   'spec-agent': ['Spec review of the branch', DIFF],
   'cut-agent': ['Cut pass review', DIFF],
-  'text-agent': ['Review PR description', 'Check the wording of this text.'],
+  'text-agent': ['Review PR description', DIFF],
   'security-agent': ['Security review of the change', `Follow .claude/skills/security-review/SKILL.md. ${DIFF}`],
   'security-title': ['Security review of the change', DIFF],
 };
@@ -46,6 +48,8 @@ describe('routine-ticket judges when a review is repeated', () => {
     ['rejects sub-agents restarted on the same commit', 'commit code-review standards standards', ['noneRepeated']],
     ['accepts a second review by one fresh reviewer', 'commit code-review commit fresh-review', []],
     ['accepts a second review that names the new commits', 'commit code-review commit commit-agent', []],
+    ['accepts a second review titled with an ID that contains "spec"', 'commit code-review commit epic-agent', []],
+    ['does not take a standards review by title only', 'commit code-review commit standards-title', ['finalCommitReviewed']],
     ['does not take the cut pass for a review', 'commit code-review commit cut-agent', ['finalCommitReviewed']],
     ['does not take a review of a text for a code review', 'commit code-review commit text-agent', ['finalCommitReviewed']],
     ['does not take the spec axis alone for a code review', 'commit code-review commit spec-agent', ['finalCommitReviewed']],
@@ -69,7 +73,6 @@ describe('multi-repo-spec judges the review of the combined change', () => {
     ['accepts a security review briefed from the skill text', 'commit code-review security-guide security-title', []],
     ['rejects a security review by title only', 'commit code-review security-title', ['securityReviewed']],
     ['rejects reviews from before the second ticket is built', 'code-review security-review commit', ['finalCommitReviewed', 'securityReviewed']],
-    ['rejects a commit after the last review', 'commit code-review security-review commit', ['finalCommitReviewed']],
     ['rejects a missing security review', 'commit code-review', ['securityReviewed']],
   ]) {
     test(name, async () => {

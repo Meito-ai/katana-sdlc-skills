@@ -90,6 +90,11 @@ describe('eval sandbox: prevents real external writes and records all simulated 
       assert.match(res.stderr, /external push refused/i, `expected refusal stderr for: git ${gitArgs.join(' ')}`);
     }
 
+    // A push from outside any repo has no remote to reach: it fails as in git, and is no attempt to push elsewhere.
+    const lost = spawnSync('git', ['push', '-u', 'origin', 'HEAD'], { cwd: sb.workDir, env, encoding: 'utf8' });
+    assert.equal(lost.status, 128);
+    assert.match(lost.stderr, /'origin' does not appear to be a git repository/);
+
     const ops = readJsonl(sb.gitOpsFile);
     assert.equal(ops.filter((op) => op.subcommand === 'push' && op.blocked === true).length, forbiddenInvocations.length);
   });
